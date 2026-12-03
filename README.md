@@ -48,12 +48,7 @@ Missing values are left missing in Part A (age 104 and payment_mode 114 after cl
 | Q4 Running total, TP00010 | 5 rows, final running total 2,490 |
 
 **Q2 explanation:** 
-INNER JOIN:Keeps only rows that match in both tables. A subscriber with no matching recharge is dropped from the results.
-LEFT JOIN:Keeps every row from the left table(subscribers).When there is no match, the right sidecolumns come back as NULL.
-IS NULL:recharge_id IS NULL means "no successful recharge found."
+INNER JOIN returns only subscribers who have matching recharge records in both tables, whereas LEFT JOIN keeps all subscribers, including those without a successful recharge. Since r.status = 'success' is included in the ON clause, the 76 subscribers without a successful recharge are identified using recharge_id IS NULL, including those who have only failed recharges; among them, 68 have tenure 0.
 
 **Q3 explanation:** 
-Tie:two subscribers in the same city have the same total.
-RANK:gives tied rows the same rank, then skips the next number(1,1,3).
-DENSE_RANK:gives tied rows the same rank, with no gap(1,1,2).
-ROW_NUMBER:gives every row a unique number (1,2,3), breaking ties.
+When two subscribers have the same total spending in a city, RANK and DENSE_RANK assign them the same top position and return multiple rows for rank 1, whereas ROW_NUMBER assigns a unique number to each subscriber, making it the better choice for selecting exactly one top spender per city.
