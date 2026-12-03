@@ -52,3 +52,17 @@ INNER JOIN returns only subscribers who have matching recharge records in both t
 
 **Q3 explanation:** 
 When two subscribers have the same total spending in a city, RANK and DENSE_RANK assign them the same top position and return multiple rows for rank 1, whereas ROW_NUMBER assigns a unique number to each subscriber, making it the better choice for selecting exactly one top spender per city.
+
+## Part B
+
+### 1. Frame the problem
+
+| Question | Answer |
+|---|---|
+| What decision does the prediction drive? | Whether to offer a retention incentive to subscribers who are likely to churn. |
+| Who acts on it, and what do they do differently? | The customer retention team identifies high risk subscribers and provides targeted retention offers. |
+| What is the exact target column? | churned |
+| Is the target a number, a category, or absent? | Binary numeric target (0=Stayer, 1=Churner). |
+| What does a wrong prediction cost? | 1.False Negative (missed churner): 1,200rupees. 2.False Positive (unnecessary retention offer): 300rupees. |
+
+Class balance: 514 of 2,400 subscribers churned (21.42%).
