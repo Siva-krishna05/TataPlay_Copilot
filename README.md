@@ -63,6 +63,6 @@ When two subscribers have the same total spending in a city, RANK and DENSE_RANK
 | Who acts on it, and what do they do differently? | The customer retention team identifies high risk subscribers and provides targeted retention offers. |
 | What is the exact target column? | churned |
 | Is the target a number, a category, or absent? | Binary numeric target (0=Stayer, 1=Churner). |
-| What does a wrong prediction cost? | 1.False Negative (missed churner): 1,200rupees. 2.False Positive (unnecessary retention offer): 300rupees. |
+| What does a wrong prediction cost? | 1.False Negative (missed churner): INR 1,200. 2.False Positive (unnecessary retention offer): INR 300. |
 
 Class balance: 514 of 2,400 subscribers churned (21.42%).
