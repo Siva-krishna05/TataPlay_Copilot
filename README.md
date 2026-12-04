@@ -84,10 +84,13 @@ n_success_6m counts successful recharges in the previous six months, while n_fai
 | Test | 480 | 103 |
 
 Train: Used to fit the model and learn patterns from subscriber data.
+
 Validation: Used to compare models, tune hyperparameters and select the best classification threshold.
+
 Test: Used only once after final model selection to evaluate performance on unseen data.
 
 **Leakage:** The two leakage columns are:
+
 1.closure_request_logged - Contains information about a closure request, which may only become available when the subscriber is already initiating churn.
 
 2.next_cycle_recharge_inr - Contains future recharge information that is not available at the prediction time.
