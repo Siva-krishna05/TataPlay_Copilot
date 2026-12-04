@@ -70,7 +70,7 @@ Class balance: 514 of 2,400 subscribers churned (21.42%).
 ### 2. Modelling table, split, leakage
 
 **Recharge features (as of 2026-03-31):** 
-n_success_6m counts successful recharges in the previous six months, while n_failure_6m counts failed recharges during the same period. recency_days measures the number of days since the subscriber's most recent successful recharge as of 2026-03-31.
+n_success_6m counts successful recharges in the previous six months, while n_failed_6m counts failed recharges during the same period. recency_days measures the number of days since the subscriber's most recent successful recharge as of 2026-03-31.
 
 **Modelling table:** 
 2,400 rows x 20 columns, with 76 subscribers missing recency (no successful recharge in the window).
