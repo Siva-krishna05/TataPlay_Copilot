@@ -195,3 +195,27 @@ No action costs INR 123,600. Offering everybody costs INR 113,100.
 **Model selection and conclusion:**
 
 I selected Random Forest with a threshold of 0.30 because it achieved the lowest validation cost of 53,100, compared with 56,400 for Logistic Regression. On the test set, Random Forest achieved a recall of 0.718, F1 score of 0.607 and business cost of 54,900. It passes all three acceptance criteria: cost below 74,160, recall above 0.55 and F1 above 0.50. Although logistic Regression achieved a lowest test cost of 51,000, I retained Random Forest because model selection must be based on validation results, not test results.
+
+### 7. Explain, save, score
+
+**Top 5 Random Forest features:**
+
+| Feature | Importance | Business reading |
+|---|---|---|
+| support_calls_90d | 0.196 | More support calls may indicate customer dissatisfaction or unresolved issues, making it an important churn signal. |
+| recency_days | 0.091 | More days since the last successful recharge may indicate reduced customer engagement. |
+| tenure_months | 0.082 | Customer subscription duration helps indentify difference in churn patterns between new and long-term subscribers. |
+| n_success_6m | 0.079 | The number of successful recharges indicates customer recharge activity and engagement. |
+| hd_hours_per_week | 0.067 | Higher HD usage may reflect stronger service engagement and help distinguish churn patters. |
+
+**Logistic regression coefficients (scaled features):**
+
+| Feature | Coefficient | Sign meaning | Business reading |
+|---|---|---|---|
+| tenure_months | -0.511 | lowers churn risk | Longer customer tenure is associated with lower churn probability. |
+| support_calls_90d | 1.075 | raises churn risk | More support calls are associated with higher churn probability. |
+| n_failed_6m | 0.211 | raises churn risk | More failed recharges are associated with higher churn probability. |
+
+**Save and reload:** The model was saved to `outputs/churn_model.joblib` and reloaded. Predictions on the test set matched exactly.
+
+**Test scores:** `outputs/test_scores.csv` has 480 rows with `subscriber_id`, `churn_probability` and `churned`.
