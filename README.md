@@ -219,3 +219,151 @@ I selected Random Forest with a threshold of 0.30 because it achieved the lowest
 **Save and reload:** The model was saved to `outputs/churn_model.joblib` and reloaded. Predictions on the test set matched exactly.
 
 **Test scores:** `outputs/test_scores.csv` has 480 rows with `subscriber_id`, `churn_probability` and `churned`.
+
+## Part C — Subscriber Segmentation and Revenue at Risk
+
+### 1. K-Means Clustering
+
+I used K-Means clustering to group 2,400 subscribers based on three features:
+
+- `tenure_months`
+- `hours_watched_per_week`
+- `monthly_recharge_inr`
+
+I applied `StandardScaler` before clustering because the features have different scales. I evaluated K values from 2 to 8 using inertia and silhouette scores.
+
+| K | Inertia | Silhouette Score |
+|---:|---:|---:|
+| 2 | 3728.22 | 0.4199 |
+| 3 | 2812.96 | 0.3464 |
+| 4 | 2193.93 | 0.3400 |
+| 5 | 1781.09 | 0.3434 |
+| 6 | 1502.48 | 0.3440 |
+| 7 | 1292.83 | 0.3638 |
+| 8 | 1191.42 | 0.3355 |
+
+**Selected K = 4.**
+
+I selected K=4 because the elbow curve shows diminishing improvements in inertia after this point. Although K=3 has a slightly higher silhouette score, K=4 provides four useful and interpretable subscriber groups. It also gives a practical balance between cluster separation and business understanding.
+
+### 2. Segment Profiles and Business Interpretation
+
+After fitting K-Means with K=4, I calculated the size, average tenure, average weekly viewing hours, average monthly recharge and churn rate for each segment.
+
+| Segment ID | Segment Name | Subscribers | Avg Tenure | Avg Hours | Avg Recharge (INR) | Churn Rate |
+|---:|---|---:|---:|---:|---:|---:|
+| 0 | Segment 0 | 593 | 23.58 | 7.08 | 301.33 | 22.43% |
+| 1 | Segment 1 | 543 | 34.16 | 22.24 | 559.73 | 13.44% |
+| 2 | Premium | 480 | 34.20 | 33.64 | 942.32 | 10.62% |
+| 3 | At-Risk | 784 | 6.32 | 14.85 | 513.51 | 32.78% |
+
+**Business interpretation:**
+
+- **Premium:** Segment 2 has the highest average monthly recharge of INR 942.32 and the lowest churn rate of 10.62%.
+- **At-Risk:** Segment 3 has the highest churn rate of 32.78% and the lowest average tenure of 6.32 months. These subscribers need retention attention.
+- **Segment 0:** Subscribers have lower viewing hours and the lowest average monthly recharge.
+- **Segment 1:** Subscribers have longer tenure, moderate viewing hours and moderate recharge values.
+
+### 3. Assigning a New Subscriber
+
+I assigned a new subscriber with the following details:
+
+- Tenure: 4 months
+- Weekly viewing hours: 15
+- Monthly recharge: INR 520
+
+I manually calculated the Euclidean distance between the scaled subscriber features and each K-Means cluster centroid.
+
+| Cluster | Distance |
+|---:|---:|
+| 0 | 1.7083 |
+| 1 | 2.0937 |
+| 2 | 3.1170 |
+| 3 | 0.1529 |
+
+Cluster 3 has the smallest distance (0.1529), so the new subscriber belongs to the **At-Risk segment**. I also confirmed the assignment using the K-Means `predict()` method, which returned the same cluster.
+
+### 4. Correlation and Multicollinearity
+
+I calculated correlations among the four viewing-related features and identified all pairs with an absolute correlation greater than 0.9.
+
+| Feature Pair | Correlation |
+|---|---:|
+| hours_watched_per_week and hd_hours_per_week | 0.979 |
+| hours_watched_per_week and sports_hours_per_week | 0.947 |
+| hours_watched_per_week and channels_watched | 0.938 |
+| hd_hours_per_week and sports_hours_per_week | 0.927 |
+| hd_hours_per_week and channels_watched | 0.921 |
+
+These high correlations indicate multicollinearity. Some viewing features contain overlapping information, which can make individual regression coefficients unstable and difficult to interpret.
+
+### 5. Linear Regression, Ridge and Lasso
+
+I predicted `next_cycle_recharge_inr` using subscribers who stayed.
+
+- Eligible subscribers: 1,886
+- Training rows: 1,508
+- Testing rows: 378
+
+I compared Linear Regression, Ridge Regression and Lasso Regression using cross-validation and test-set metrics.
+
+| Model | Best Alpha | CV R² | CV Std | Test R² | MAE | RMSE |
+|---|---:|---:|---:|---:|---:|---:|
+| Linear Regression | N/A | 0.9941 | 0.0007 | 0.9930 | 20.16 | 24.70 |
+| Ridge Regression | 0.01 | 0.9941 | 0.0007 | 0.9930 | 20.16 | 24.70 |
+| Lasso Regression | 0.1 | 0.9941 | 0.0007 | 0.9930 | 20.11 | 24.65 |
+
+All three models achieved a test R² of approximately 0.993, indicating strong predictive performance on the test data.
+
+**Lasso feature selection:**
+
+Lasso assigned zero coefficients to:
+
+- `tenure_months`
+- `hours_watched_per_week`
+- `channels_watched`
+
+Lasso applies a penalty that can shrink less useful coefficients to exactly zero. Since viewing-related features are highly correlated, some provide overlapping information. Lasso can retain one feature while removing another redundant feature, reducing model complexity. Tenure was also removed because it did not add enough predictive value after accounting for the other features.
+
+### 6. Coefficient Stability: Linear Regression vs Ridge
+
+I performed a stability experiment using five random 80% subsamples of the training data. I refitted the Linear Regression and Ridge pipelines on each subsample and compared the coefficient of `hours_watched_per_week`.
+
+I used the population standard deviation (`np.std`, `ddof=0`).
+
+| Model | Population Std of Hours Coefficient |
+|---|---:|
+| Linear Regression | 1.9451 |
+| Ridge Regression | 0.8955 |
+
+Ridge has a lower coefficient variation than Linear Regression. This indicates that Ridge produces more stable coefficients when features are correlated. Therefore, individual Linear Regression coefficients should be interpreted carefully in the presence of multicollinearity.
+
+### 7. Revenue at Risk and Retention Priority
+
+For the 480 test subscribers from Part B, I calculated revenue at risk using:
+
+`revenue_at_risk_inr = churn_probability × predicted_next_recharge_inr`
+
+The predicted next-cycle recharge is intended to come from the best Ridge pipeline. I ranked the subscribers by revenue at risk and selected the top 15.
+
+- Top 15 subscribers' combined revenue at risk: **INR 8,716.53**
+- Actual churners among the top 15: **12**
+- Required minimum: 9 churners
+- Result: **Passed**
+
+The priority list includes subscribers from different segments, including Premium and At-Risk subscribers. This helps the retention team identify subscribers with high potential revenue exposure.
+
+**Important evaluation limitation:** This priority list is built from test-set subscribers whose actual churn outcomes are already known. It demonstrates the revenue-at-risk ranking method and is not a forward-looking evaluation of future churn.
+
+### 8. Output Files
+
+Part C generated the following output files:
+
+- `outputs/segments.csv` — subscriber segment assignments for 2,400 subscribers.
+- `outputs/retention_priority.csv` — the top 15 subscribers ranked by revenue at risk.
+- `outputs/kmeans_metrics.csv` — K-Means inertia and silhouette metrics.
+- `outputs/segment_profile.csv` — segment-level business profiles.
+- `outputs/spend_model_metrics.csv` — regression model evaluation metrics.
+- `outputs/correlation_matrix.csv` — feature correlation results.
+
+**Part C status:** K-Means clustering, segment profiling, new-subscriber assignment, correlation analysis, regression comparison, Lasso feature selection, coefficient stability and revenue-at-risk ranking were executed successfully.
