@@ -101,3 +101,20 @@ Test: Used only once after final model selection to evaluate performance on unse
 | Without leakage | 0.823 | 0.514 |
 
 The leaky model achieves artificially high performance because it uses information that would not be available when making real world prediction. Therefore, its scores cannot represent genuine predictive ability, and deploying it would result in unreliable expectations.
+
+### 3. Preprocess
+
+| Column type | Imputation | Scaling / encoding |
+|---|---|---|
+| Numeric (12 columns) | Median | StandardScaler |
+| Categorical (4 columns) | Most frequent | OneHotEncoder (handle_unknown="ignore") |
+
+Output columns after transformation: 31.
+
+Imputation, scaling and encoding were fitted on training rows only. No validation or test row was used to fit any of them.
+
+- Learned median age (training rows): 38.0
+- Training scaler mean of tenure_months: 22.65
+- Full-data mean of tenure_months: 22.46
+
+The training mean differs from the full-data mean because the training set contains only 60% of the subscribers, while the full-data mean includes all subscribers, including validation and test rows.
