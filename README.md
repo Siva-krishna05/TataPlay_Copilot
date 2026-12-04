@@ -144,3 +144,14 @@ Decision tree depth sweep (training accuracy and validation F1):
 | 10 | 0.957 | 0.440 |
 
 Training accuracy keeps rising with depth because deeper trees learn increasingly complex patterns, including noise and specific training examples, leading to overfitting. Validation F1 peaks at depth 6 (0.545) and then falls, so I would choose max_depth=6 because it provides the best validation performance among the tested depths.
+
+### 5. Tune with cross-validation
+
+| Model | Best parameters | CV F1 (mean) | CV F1 (std) | Combinations / fits |
+|---|---|---|---|---|
+| Logistic regression | C = 100 | 0.507 | 0.035 | 5 / 25 |
+| Random forest | max_depth = 8, max_features = 5, n_estimators = 100 | 0.439 | 0.061 | 45 / 225 |
+
+-Consistency: Logistic regression is more consistent across folds because its standard deviation (0.035) is lower than Random Forest's (0.061)
+
+-Why it matters: Lower variation across folds indicates more stable performance on different subsets of data, making the model's result more predictable and trustworthy.
