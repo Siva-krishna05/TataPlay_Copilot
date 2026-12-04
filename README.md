@@ -181,6 +181,6 @@ Test set (used once, after selection):
 
 No action costs INR 123,600. Offering everybody costs INR 113,100.
 
-**Model selection and conclusion:
+**Model selection and conclusion:**
 
 I selected Random Forest with a threshold of 0.30 because it achieved the lowest validation cost of 53,100, compared with 56,400 for Logistic Regression. On the test set, Random Forest achieved a recall of 0.718, F1 score of 0.607 and business cost of 54,900. It passes all three acceptance criteria: cost below 74,160, recall above 0.55 and F1 above 0.50. Although logistic Regression achieved a lowest test cost of 51,000, I retained Random Forest because model selection must be based on validation results, not test results. 
