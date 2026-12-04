@@ -1,175 +1,175 @@
-
 from pathlib import Path
-import warnings
 
+import joblib
 import numpy as np
 import pandas as pd
-import joblib
 
-from sklearn.model_selection import (
-    train_test_split,
-    StratifiedKFold,
-    GridSearchCV
-)
 from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
-from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
+    confusion_matrix,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    confusion_matrix
 )
-
-warnings.filterwarnings("ignore")
-
-# ============================================================
-# 1. PROJECT PATHS AND DATA LOADING
-# ============================================================
-
-ROOT = Path(__file__).resolve().parents[1]
-
-DATA_DIR = ROOT / "data" / "clean"
-OUTPUT_DIR = ROOT / "outputs"
-
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-SNAPSHOT_DATE = pd.Timestamp("2026-03-31")
-
-subscribers = pd.read_csv(DATA_DIR / "subscribers.csv")
-recharges = pd.read_csv(DATA_DIR / "recharges.csv")
-
-print("\n" + "=" * 60)
-print("PART B - CHURN PREDICTION")
-print("=" * 60)
-
-print("\nSubscribers:", subscribers.shape)
-print("Recharges:", recharges.shape)
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
 
-# ============================================================
-# 2. FRAME THE CHURN PREDICTION PROBLEM
-# ============================================================
+# ------------------------------------------------------------
+# 1. FILE LOCATIONS AND PROJECT SETTINGS
+# ------------------------------------------------------------
 
-print("\n2. PROBLEM FRAMING")
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+CLEAN_DATA_DIR = PROJECT_DIR / "data" / "clean"
+RESULTS_DIR = PROJECT_DIR / "outputs"
+RESULTS_DIR.mkdir(exist_ok=True, parents=True)
 
-TARGET = "churned"
+AS_OF_DATE = pd.Timestamp("2026-03-31")
+RANDOM_STATE = 42
 
-if TARGET not in subscribers.columns:
-    raise ValueError(f"Target column '{TARGET}' not found.")
-
-print("Target missing values:", subscribers[TARGET].isna().sum())
-print("Target unique values:", sorted(subscribers[TARGET].dropna().unique()))
-
-if subscribers[TARGET].isna().any():
-    raise ValueError("Target column contains missing values.")
-
-if not set(subscribers[TARGET].unique()).issubset({0, 1}):
-    raise ValueError("Target must contain only 0 and 1.")
-
-class_counts = subscribers[TARGET].value_counts().sort_index()
-
-total = len(subscribers)
-churners = int(class_counts.get(1, 0))
-stayers = int(class_counts.get(0, 0))
-
-print("Target column:", TARGET)
-print("Target type: Binary classification")
-print("Total subscribers:", total)
-print("Stayers:", stayers)
-print("Churners:", churners)
-print("Churn rate:", round(churners / total * 100, 2), "%")
-
-print("Cost of missing a churner: INR 1200")
-print("Cost of an unnecessary retention offer: INR 300")
+MISSED_CHURN_COST = 1200
+UNNECESSARY_OFFER_COST = 300
 
 
-# ============================================================
-# 3. FEATURE ENGINEERING FROM RECHARGE DATA
-# ============================================================
+# ------------------------------------------------------------
+# 2. LOAD THE CLEAN DATA
+# ------------------------------------------------------------
 
-print("\n3. FEATURE ENGINEERING")
+def load_project_data():
+    subscriber_df = pd.read_csv(CLEAN_DATA_DIR / "subscribers.csv")
+    recharge_df = pd.read_csv(CLEAN_DATA_DIR / "recharges.csv")
 
-recharges["recharge_date"] = pd.to_datetime(
-    recharges["recharge_date"],
-    errors="coerce"
-)
+    print("\n" + "=" * 58)
+    print("PART B - SUBSCRIBER CHURN PREDICTION")
+    print("=" * 58)
 
-recharges["status"] = (
-    recharges["status"]
-    .astype(str)
-    .str.strip()
-    .str.lower()
-)
-
-# Observation window: October 2025 to March 2026
-recharges = recharges[
-    (recharges["recharge_date"] <= SNAPSHOT_DATE) &
-    (recharges["recharge_date"] > SNAPSHOT_DATE - pd.DateOffset(months=6))
-].copy()
-
-successful = recharges[
-    recharges["status"] == "success"
-].copy()
-
-failed = recharges[
-    recharges["status"] == "failed"
-].copy()
-
-# Count successful recharges
-success_counts = (
-    successful.groupby("subscriber_id")
-    .size()
-    .rename("n_success_6m")
-)
-
-# Count failed recharges
-failed_counts = (
-    failed.groupby("subscriber_id")
-    .size()
-    .rename("n_failed_6m")
-)
-
-# Latest successful recharge
-last_success = (
-    successful.groupby("subscriber_id")["recharge_date"]
-    .max()
-)
-
-recency = (
-    SNAPSHOT_DATE - last_success
-).dt.days.rename("recency_days")
-
-# Combine recharge features
-recharge_features = pd.concat(
-    [success_counts, failed_counts, recency],
-    axis=1
-)
-
-# Merge with subscriber data
-data = subscribers.merge(
-    recharge_features,
-    on="subscriber_id",
-    how="left"
-)
-
-data["n_success_6m"] = data["n_success_6m"].fillna(0)
-data["n_failed_6m"] = data["n_failed_6m"].fillna(0)
-
-print("Modelling table shape:", data.shape)
-print("Missing recency values:", data["recency_days"].isna().sum())
+    return subscriber_df, recharge_df
 
 
-# ============================================================
-# 4. DEFINE FEATURES AND IDENTIFY DATA LEAKAGE
-# ============================================================
+# ------------------------------------------------------------
+# 3. CHECK THE TARGET COLUMN AND CHURN DISTRIBUTION
+# ------------------------------------------------------------
 
-NUMERIC_FEATURES = [
+def inspect_churn_target(subscriber_df):
+    target_column = "churned"
+
+    if target_column not in subscriber_df.columns:
+        raise ValueError(f"Missing target column: {target_column}")
+
+    if subscriber_df[target_column].isna().any():
+        raise ValueError("The churn target contains missing values.")
+
+    if not set(subscriber_df[target_column].unique()).issubset({0, 1}):
+        raise ValueError("The churn target must contain only 0 and 1.")
+
+    counts = subscriber_df[target_column].value_counts()
+    total_count = len(subscriber_df)
+    churn_count = int(counts.get(1, 0))
+    stay_count = int(counts.get(0, 0))
+
+    print("\n1. CHURN PROBLEM")
+    print("Target:", target_column)
+    print("Problem type: Binary classification")
+    print("Total subscribers:", total_count)
+    print("Subscribers who stayed:", stay_count)
+    print("Subscribers who churned:", churn_count)
+    print("Churn rate:", round(churn_count / total_count * 100, 2), "%")
+    print("Cost of missing a churner: INR", MISSED_CHURN_COST)
+    print("Cost of an unnecessary offer: INR", UNNECESSARY_OFFER_COST)
+
+    return target_column
+
+
+# ------------------------------------------------------------
+# 4. CREATE FEATURES FROM THE RECHARGE HISTORY
+# ------------------------------------------------------------
+
+def build_recharge_features(recharge_df):
+    recharge_df = recharge_df.copy()
+
+    recharge_df["recharge_date"] = pd.to_datetime(
+        recharge_df["recharge_date"], errors="coerce"
+    )
+    recharge_df["status"] = (
+        recharge_df["status"].astype(str).str.strip().str.lower()
+    )
+
+    window_start = AS_OF_DATE - pd.DateOffset(months=6)
+
+    before_snapshot = recharge_df[
+        recharge_df["recharge_date"] <= AS_OF_DATE
+    ].copy()
+
+    six_months = before_snapshot[
+        before_snapshot["recharge_date"] > window_start
+    ].copy()
+
+    successful_six_months = six_months[
+        six_months["status"] == "success"
+    ]
+    failed_six_months = six_months[
+        six_months["status"] == "failed"
+    ]
+
+    success_total = (
+        successful_six_months.groupby("subscriber_id")
+        .size()
+        .rename("n_success_6m")
+    )
+
+    failed_total = (
+        failed_six_months.groupby("subscriber_id")
+        .size()
+        .rename("n_failed_6m")
+    )
+
+    # Recency is calculated using all successful recharges
+    # up to the snapshot date, not only the six-month window.
+    all_successful = before_snapshot[
+        before_snapshot["status"] == "success"
+    ]
+
+    last_success_date = all_successful.groupby("subscriber_id")[
+        "recharge_date"
+    ].max()
+
+    days_since_success = (
+        AS_OF_DATE - last_success_date
+    ).dt.days.rename("recency_days")
+
+    features = pd.concat(
+        [success_total, failed_total, days_since_success], axis=1
+    )
+
+    print("\n2. RECHARGE FEATURES")
+
+    return features
+
+
+def join_subscriber_and_recharge_data(subscriber_df, recharge_features):
+    model_df = subscriber_df.merge(
+        recharge_features,
+        on="subscriber_id",
+        how="left",
+    )
+
+    model_df["n_success_6m"] = model_df["n_success_6m"].fillna(0)
+    model_df["n_failed_6m"] = model_df["n_failed_6m"].fillna(0)
+
+    return model_df
+
+
+# ------------------------------------------------------------
+# 5. CHOOSE MODEL INPUTS AND EXCLUDE LEAKAGE COLUMNS
+# ------------------------------------------------------------
+
+NUMBER_COLUMNS = [
     "tenure_months",
     "age",
     "add_on_count",
@@ -181,696 +181,921 @@ NUMERIC_FEATURES = [
     "support_calls_90d",
     "n_success_6m",
     "n_failed_6m",
-    "recency_days"
+    "recency_days",
 ]
 
-CATEGORICAL_FEATURES = [
+CATEGORY_COLUMNS = [
     "city",
     "plan_id",
     "payment_mode",
-    "auto_renew"
+    "auto_renew",
 ]
 
-FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+MODEL_INPUTS = NUMBER_COLUMNS + CATEGORY_COLUMNS
 
-LEAKAGE_COLUMNS = [
+FUTURE_OR_LEAK_COLUMNS = [
     "closure_request_logged",
-    "next_cycle_recharge_inr"
+    "next_cycle_recharge_inr",
 ]
 
-print("\nFeature count:")
-print("Numeric:", len(NUMERIC_FEATURES))
-print("Categorical:", len(CATEGORICAL_FEATURES))
-print("Total:", len(FEATURES))
 
-print("\nLeakage columns:", LEAKAGE_COLUMNS)
+def prepare_model_data(model_df):
+    model_df = model_df.copy()
 
-# Convert numeric features safely
-for col in NUMERIC_FEATURES:
-    data[col] = pd.to_numeric(data[col], errors="coerce")
-
-data["next_cycle_recharge_inr"] = pd.to_numeric(
-    data["next_cycle_recharge_inr"],
-    errors="coerce"
-)
-
-# Main modelling data
-X = data[FEATURES].copy()
-y = data[TARGET].astype(int)
-
-# First split: 80% train/validation and 20% test
-X_train_val, X_test, y_train_val, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.20,
-    stratify=y,
-    random_state=42
-)
-
-# Second split: 60% train and 20% validation
-X_train, X_val, y_train, y_val = train_test_split(
-    X_train_val,
-    y_train_val,
-    test_size=0.25,
-    stratify=y_train_val,
-    random_state=42
-)
-
-print("\nDATA SPLIT")
-print("Training:", X_train.shape, "Churners:", y_train.sum())
-print("Validation:", X_val.shape, "Churners:", y_val.sum())
-print("Testing:", X_test.shape, "Churners:", y_test.sum())
-
-
-# ============================================================
-# 5. PREPROCESSING PIPELINE
-# ============================================================
-
-def create_preprocessor(numeric_cols, categorical_cols):
-
-    numeric_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler())
-    ])
-
-    categorical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("encoder", OneHotEncoder(handle_unknown="ignore"))
-    ])
-
-    return ColumnTransformer([
-        ("num", numeric_pipeline, numeric_cols),
-        ("cat", categorical_pipeline, categorical_cols)
-    ])
-
-
-preprocessor = create_preprocessor(
-    NUMERIC_FEATURES,
-    CATEGORICAL_FEATURES
-)
-
-# Fit only on training data
-X_train_transformed = preprocessor.fit_transform(X_train)
-X_val_transformed = preprocessor.transform(X_val)
-
-print("\nPREPROCESSING")
-
-if hasattr(X_train_transformed, "toarray"):
-    transformed_array = X_train_transformed.toarray()
-else:
-    transformed_array = X_train_transformed
-
-print("Output columns:", transformed_array.shape[1])
-print(
-    "Missing values after transformation:",
-    np.isnan(transformed_array).sum()
-)
-
-# Learned median age
-num_pipeline = preprocessor.named_transformers_["num"]
-
-age_index = NUMERIC_FEATURES.index("age")
-median_age = num_pipeline.named_steps["imputer"].statistics_[age_index]
-
-# Training scaler mean for tenure
-tenure_index = NUMERIC_FEATURES.index("tenure_months")
-
-scaler_mean = num_pipeline.named_steps["scaler"].mean_[tenure_index]
-full_data_mean = data["tenure_months"].mean()
-
-print("Learned median age:", median_age)
-print("Training scaler tenure mean:", round(scaler_mean, 2))
-print("Full-data tenure mean:", round(full_data_mean, 2))
-
-
-# ============================================================
-# 6. LEAKAGE EXPERIMENT
-# ============================================================
-
-print("\nLEAKAGE EXPERIMENT")
-
-leak_num = NUMERIC_FEATURES + [
-    "next_cycle_recharge_inr"
-]
-
-leak_cat = CATEGORICAL_FEATURES + [
-    "closure_request_logged"
-]
-
-X_leak = data[FEATURES + LEAKAGE_COLUMNS].copy()
-
-for col in leak_num:
-    X_leak[col] = pd.to_numeric(
-        X_leak[col],
-        errors="coerce"
-    )
-
-# Use exactly the same training and validation subscribers
-X_leak_train = X_leak.loc[X_train.index].copy()
-X_leak_val = X_leak.loc[X_val.index].copy()
-
-y_leak_train = y_train.copy()
-y_leak_val = y_val.copy()
-
-leak_preprocessor = create_preprocessor(
-    leak_num,
-    leak_cat
-)
-
-leaky_model = Pipeline([
-    ("preprocessor", leak_preprocessor),
-    ("model", RandomForestClassifier(
-        n_estimators=100,
-        random_state=42
-    ))
-])
-
-leaky_model.fit(X_leak_train, y_leak_train)
-
-leak_predictions = leaky_model.predict(X_leak_val)
-
-# Correct model without leakage
-clean_rf = Pipeline([
-    ("preprocessor", create_preprocessor(
-        NUMERIC_FEATURES,
-        CATEGORICAL_FEATURES
-    )),
-    ("model", RandomForestClassifier(
-        n_estimators=100,
-        random_state=42
-    ))
-])
-
-clean_rf.fit(X_train, y_train)
-
-clean_predictions = clean_rf.predict(X_val)
-
-print("\nWITH LEAKAGE")
-print("Accuracy:", round(accuracy_score(y_leak_val, leak_predictions), 3))
-print("Churn F1:", round(f1_score(y_leak_val, leak_predictions, zero_division=0), 3))
-
-print("\nWITHOUT LEAKAGE")
-print("Accuracy:", round(accuracy_score(y_val, clean_predictions), 3))
-print("Churn F1:", round(f1_score(y_val, clean_predictions, zero_division=0), 3))
-
-
-# ============================================================
-# 7. BASELINE MODEL
-# ============================================================
-
-print("\nBASELINE MODEL")
-
-baseline_predictions = np.zeros(len(y_val), dtype=int)
-
-print("Accuracy:", round(accuracy_score(y_val, baseline_predictions), 3))
-print("Churn F1:", round(f1_score(y_val, baseline_predictions, zero_division=0), 3))
-
-
-# ============================================================
-# 8. LOGISTIC REGRESSION
-# ============================================================
-
-print("\nLOGISTIC REGRESSION")
-
-logistic_pipeline = Pipeline([
-    ("preprocessor", create_preprocessor(
-        NUMERIC_FEATURES,
-        CATEGORICAL_FEATURES
-    )),
-    ("model", LogisticRegression(max_iter=1000))
-])
-
-logistic_pipeline.fit(X_train, y_train)
-
-logistic_predictions = logistic_pipeline.predict(X_val)
-
-print("Accuracy:", round(accuracy_score(y_val, logistic_predictions), 3))
-print("Precision:", round(precision_score(y_val, logistic_predictions, zero_division=0), 3))
-print("Recall:", round(recall_score(y_val, logistic_predictions, zero_division=0), 3))
-print("F1:", round(f1_score(y_val, logistic_predictions, zero_division=0), 3))
-
-
-# ============================================================
-# 9. DECISION TREE AND RANDOM FOREST
-# ============================================================
-
-print("\nDECISION TREE")
-
-tree_pipeline = Pipeline([
-    ("preprocessor", create_preprocessor(
-        NUMERIC_FEATURES,
-        CATEGORICAL_FEATURES
-    )),
-    ("model", DecisionTreeClassifier(random_state=42))
-])
-
-tree_pipeline.fit(X_train, y_train)
-
-tree_train_predictions = tree_pipeline.predict(X_train)
-tree_val_predictions = tree_pipeline.predict(X_val)
-
-print("Training accuracy:",
-      round(accuracy_score(y_train, tree_train_predictions), 3))
-
-print("Validation F1:",
-      round(f1_score(y_val, tree_val_predictions, zero_division=0), 3))
-
-
-print("\nRANDOM FOREST")
-
-rf_pipeline = Pipeline([
-    ("preprocessor", create_preprocessor(
-        NUMERIC_FEATURES,
-        CATEGORICAL_FEATURES
-    )),
-    ("model", RandomForestClassifier(
-        n_estimators=100,
-        random_state=42
-    ))
-])
-
-rf_pipeline.fit(X_train, y_train)
-
-rf_train_predictions = rf_pipeline.predict(X_train)
-rf_val_predictions = rf_pipeline.predict(X_val)
-
-print("Training accuracy:",
-      round(accuracy_score(y_train, rf_train_predictions), 3))
-
-print("Validation F1:",
-      round(f1_score(y_val, rf_val_predictions, zero_division=0), 3))
-
-
-# ============================================================
-# 10. DECISION TREE MAX_DEPTH EXPERIMENT
-# ============================================================
-
-print("\nDECISION TREE DEPTH EXPERIMENT")
-
-for depth in range(1, 11):
-
-    model = Pipeline([
-        ("preprocessor", create_preprocessor(
-            NUMERIC_FEATURES,
-            CATEGORICAL_FEATURES
-        )),
-        ("model", DecisionTreeClassifier(
-            max_depth=depth,
-            random_state=42
-        ))
-    ])
-
-    model.fit(X_train, y_train)
-
-    train_pred = model.predict(X_train)
-    val_pred = model.predict(X_val)
-
-    train_acc = accuracy_score(y_train, train_pred)
-    val_f1 = f1_score(y_val, val_pred, zero_division=0)
-
-    print(
-        f"Depth {depth:2d} | "
-        f"Train Accuracy: {train_acc:.3f} | "
-        f"Validation F1: {val_f1:.3f}"
-    )
-
-
-# ============================================================
-# 11. CROSS-VALIDATION AND GRID SEARCH
-# ============================================================
-
-print("\nGRID SEARCH")
-
-cv = StratifiedKFold(
-    n_splits=5,
-    shuffle=True,
-    random_state=42
-)
-
-# Logistic Regression grid search
-log_grid = {
-    "model__C": [0.01, 0.1, 1, 10, 100]
-}
-
-log_search = GridSearchCV(
-    estimator=logistic_pipeline,
-    param_grid=log_grid,
-    scoring="f1",
-    cv=cv,
-    n_jobs=-1,
-    return_train_score=True
-)
-
-log_search.fit(X_train, y_train)
-
-print("\nLOGISTIC REGRESSION GRID")
-print("Combinations:", len(log_search.cv_results_["params"]))
-print("Best parameters:", log_search.best_params_)
-print("Best CV F1:", round(log_search.best_score_, 3))
-
-log_std = log_search.cv_results_["std_test_score"][
-    log_search.best_index_
-]
-
-print("CV F1 standard deviation:", round(log_std, 3))
-
-
-# Random Forest grid search
-rf_grid = {
-    "model__n_estimators": [50, 100, 150],
-    "model__max_depth": [3, 4, 5, 6, 8],
-    "model__max_features": [3, 4, 5]
-}
-
-rf_search = GridSearchCV(
-    estimator=Pipeline([
-        ("preprocessor", create_preprocessor(
-            NUMERIC_FEATURES,
-            CATEGORICAL_FEATURES
-        )),
-        ("model", RandomForestClassifier(random_state=42))
-    ]),
-    param_grid=rf_grid,
-    scoring="f1",
-    cv=cv,
-    n_jobs=-1,
-    return_train_score=True
-)
-
-rf_search.fit(X_train, y_train)
-
-print("\nRANDOM FOREST GRID")
-print("Combinations:", len(rf_search.cv_results_["params"]))
-print("Expected model fits:", len(rf_search.cv_results_["params"]) * 5)
-print("Best parameters:", rf_search.best_params_)
-print("Best CV F1:", round(rf_search.best_score_, 3))
-
-rf_std = rf_search.cv_results_["std_test_score"][
-    rf_search.best_index_
-]
-
-print("CV F1 standard deviation:", round(rf_std, 3))
-
-
-# ============================================================
-# 12. THRESHOLD TUNING USING BUSINESS COST
-# ============================================================
-
-print("\nTHRESHOLD TUNING")
-
-MISS_COST = 1200
-OFFER_COST = 300
-
-
-def calculate_cost(y_true, predictions):
-
-    tn, fp, fn, tp = confusion_matrix(
-        y_true,
-        predictions,
-        labels=[0, 1]
-    ).ravel()
-
-    cost = (fn * MISS_COST) + (fp * OFFER_COST)
-
-    return cost, tn, fp, fn, tp
-
-
-def find_best_threshold(model, X_validation, y_validation):
-
-    probabilities = model.predict_proba(
-        X_validation
-    )[:, 1]
-
-    results = []
-
-    for threshold in np.arange(0.10, 0.901, 0.05):
-
-        predictions = (
-            probabilities >= threshold
-        ).astype(int)
-
-        cost, tn, fp, fn, tp = calculate_cost(
-            y_validation,
-            predictions
+    for column in NUMBER_COLUMNS:
+        model_df[column] = pd.to_numeric(
+            model_df[column], errors="coerce"
         )
 
-        results.append({
-            "threshold": round(float(threshold), 2),
-            "cost": cost,
-            "tn": tn,
-            "fp": fp,
-            "fn": fn,
-            "tp": tp
-        })
+    model_df["next_cycle_recharge_inr"] = pd.to_numeric(
+        model_df["next_cycle_recharge_inr"], errors="coerce"
+    )
 
-    results_df = pd.DataFrame(results)
+    predictors = model_df[MODEL_INPUTS].copy()
+    target = model_df["churned"].astype(int)
 
-    best = results_df.loc[
-        results_df["cost"].idxmin()
+    print("\n3. MODEL INPUTS")
+    print("Numeric feature count:", len(NUMBER_COLUMNS))
+    print("Categorical feature count:", len(CATEGORY_COLUMNS))
+    print("Total feature count:", len(MODEL_INPUTS))
+    print("Excluded leakage columns:", FUTURE_OR_LEAK_COLUMNS)
+
+    return model_df, predictors, target
+
+
+# ------------------------------------------------------------
+# 6. SPLIT DATA INTO TRAINING, VALIDATION AND TEST SETS
+# ------------------------------------------------------------
+
+def split_data(predictors, target):
+    x_train_valid, x_test, y_train_valid, y_test = train_test_split(
+        predictors,
+        target,
+        test_size=0.20,
+        stratify=target,
+        random_state=RANDOM_STATE,
+    )
+
+    x_train, x_valid, y_train, y_valid = train_test_split(
+        x_train_valid,
+        y_train_valid,
+        test_size=0.25,
+        stratify=y_train_valid,
+        random_state=RANDOM_STATE,
+    )
+
+    print("\n4. DATA SPLIT")
+    print("Training rows:", len(x_train), "| Churners:", int(y_train.sum()))
+    print("Validation rows:", len(x_valid), "| Churners:", int(y_valid.sum()))
+    print("Test rows:", len(x_test), "| Churners:", int(y_test.sum()))
+
+    return x_train, x_valid, x_test, y_train, y_valid, y_test
+# ------------------------------------------------------------
+# 7. PREPROCESSING PIPELINE
+# ------------------------------------------------------------
+
+def make_preprocessor(numeric_columns, categorical_columns):
+    numeric_steps = Pipeline(
+        steps=[
+            ("fill_missing", SimpleImputer(strategy="median")),
+            ("scale", StandardScaler()),
+        ]
+    )
+
+    category_steps = Pipeline(
+        steps=[
+            ("fill_missing", SimpleImputer(strategy="most_frequent")),
+            ("one_hot", OneHotEncoder(handle_unknown="ignore")),
+        ]
+    )
+
+    return ColumnTransformer(
+        transformers=[
+            ("numeric", numeric_steps, numeric_columns),
+            ("category", category_steps, categorical_columns),
+        ]
+    )
+
+
+def check_preprocessing(preprocessor, x_train, x_valid, model_df):
+    train_ready = preprocessor.fit_transform(x_train)
+    valid_ready = preprocessor.transform(x_valid)
+
+    if hasattr(train_ready, "toarray"):
+        train_array = train_ready.toarray()
+    else:
+        train_array = np.asarray(train_ready)
+
+    if hasattr(valid_ready, "toarray"):
+        valid_array = valid_ready.toarray()
+    else:
+        valid_array = np.asarray(valid_ready)
+
+    train_missing = int(np.isnan(train_array).sum())
+    valid_missing = int(np.isnan(valid_array).sum())
+
+    print("\n5. PREPROCESSING CHECK")
+    print("Output columns:", train_ready.shape[1])
+    print("Missing values in transformed training data:", train_missing)
+    print("Missing values in transformed validation data:", valid_missing)
+
+    if train_missing != 0 or valid_missing != 0:
+        raise ValueError("Missing values remain after preprocessing.")
+
+    numeric_steps = preprocessor.named_transformers_["numeric"]
+
+    age_position = NUMBER_COLUMNS.index("age")
+    tenure_position = NUMBER_COLUMNS.index("tenure_months")
+
+    learned_age_median = numeric_steps.named_steps[
+        "fill_missing"
+    ].statistics_[age_position]
+
+    training_tenure_mean = numeric_steps.named_steps[
+        "scale"
+    ].mean_[tenure_position]
+
+    full_tenure_mean = pd.to_numeric(
+        model_df["tenure_months"], errors="coerce"
+    ).mean()
+
+    print("Learned median age:", learned_age_median)
+    print("Training scaler tenure mean:", round(training_tenure_mean, 2))
+    print("Full-data tenure mean:", round(full_tenure_mean, 2))
+
+
+# ------------------------------------------------------------
+# 8. SHOW WHY DATA LEAKAGE IS A PROBLEM
+# ------------------------------------------------------------
+
+def run_leakage_comparison(model_df, x_train, x_valid, y_train, y_valid):
+    extra_numeric = NUMBER_COLUMNS + ["next_cycle_recharge_inr"]
+    extra_categories = CATEGORY_COLUMNS + ["closure_request_logged"]
+
+    leaky_inputs = model_df[MODEL_INPUTS + FUTURE_OR_LEAK_COLUMNS].copy()
+
+    for column in extra_numeric:
+        leaky_inputs[column] = pd.to_numeric(
+            leaky_inputs[column], errors="coerce"
+        )
+
+    leaky_train = leaky_inputs.loc[x_train.index]
+    leaky_valid = leaky_inputs.loc[x_valid.index]
+
+    leaky_pipeline = Pipeline(
+        steps=[
+            (
+                "prepare",
+                make_preprocessor(extra_numeric, extra_categories),
+            ),
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=100,
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]
+    )
+
+    leaky_pipeline.fit(leaky_train, y_train)
+    leaky_predictions = leaky_pipeline.predict(leaky_valid)
+
+    clean_pipeline = Pipeline(
+        steps=[
+            (
+                "prepare",
+                make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS),
+            ),
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=100,
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]
+    )
+
+    clean_pipeline.fit(x_train, y_train)
+    clean_predictions = clean_pipeline.predict(x_valid)
+
+    print("\n6. DATA LEAKAGE COMPARISON")
+    print(
+        "With leakage - accuracy:",
+        round(accuracy_score(y_valid, leaky_predictions), 3),
+    )
+    print(
+        "With leakage - churn F1:",
+        round(f1_score(y_valid, leaky_predictions, zero_division=0), 3),
+    )
+    print(
+        "Without leakage - accuracy:",
+        round(accuracy_score(y_valid, clean_predictions), 3),
+    )
+    print(
+        "Without leakage - churn F1:",
+        round(f1_score(y_valid, clean_predictions, zero_division=0), 3),
+    )
+
+
+# ------------------------------------------------------------
+# 9. TRAIN BASELINE AND INDIVIDUAL CLASSIFIERS
+# ------------------------------------------------------------
+
+def train_initial_models(x_train, x_valid, y_train, y_valid):
+    print("\n7. BASELINE")
+
+    baseline_output = np.zeros(len(y_valid), dtype=int)
+
+    print("Accuracy:", round(accuracy_score(y_valid, baseline_output), 3))
+    print(
+        "Churn F1:",
+        round(f1_score(y_valid, baseline_output, zero_division=0), 3),
+    )
+
+    logistic_pipe = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            ("classifier", LogisticRegression(max_iter=1000)),
+        ]
+    )
+
+    logistic_pipe.fit(x_train, y_train)
+    logistic_output = logistic_pipe.predict(x_valid)
+
+    print("\n8. LOGISTIC REGRESSION")
+    print("Accuracy:", round(accuracy_score(y_valid, logistic_output), 3))
+    print(
+        "Precision:",
+        round(precision_score(y_valid, logistic_output, zero_division=0), 3),
+    )
+    print(
+        "Recall:",
+        round(recall_score(y_valid, logistic_output, zero_division=0), 3),
+    )
+    print(
+        "F1:",
+        round(f1_score(y_valid, logistic_output, zero_division=0), 3),
+    )
+
+    tree_pipe = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            ("classifier", DecisionTreeClassifier(
+                random_state=RANDOM_STATE
+            )),
+        ]
+    )
+
+    tree_pipe.fit(x_train, y_train)
+
+    tree_train_output = tree_pipe.predict(x_train)
+    tree_valid_output = tree_pipe.predict(x_valid)
+
+    print("\n9. DECISION TREE")
+    print(
+        "Training accuracy:",
+        round(accuracy_score(y_train, tree_train_output), 3),
+    )
+    print(
+        "Validation F1:",
+        round(f1_score(y_valid, tree_valid_output, zero_division=0), 3),
+    )
+
+    forest_pipe = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=100,
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]
+    )
+
+    forest_pipe.fit(x_train, y_train)
+
+    forest_train_output = forest_pipe.predict(x_train)
+    forest_valid_output = forest_pipe.predict(x_valid)
+
+    print("\nRANDOM FOREST")
+    print(
+        "Training accuracy:",
+        round(accuracy_score(y_train, forest_train_output), 3),
+    )
+    print(
+        "Validation F1:",
+        round(f1_score(y_valid, forest_valid_output, zero_division=0), 3),
+    )
+
+    return logistic_pipe, tree_pipe, forest_pipe
+
+
+# ------------------------------------------------------------
+# 10. CHECK HOW TREE DEPTH AFFECTS PERFORMANCE
+# ------------------------------------------------------------
+
+def test_tree_depths(x_train, x_valid, y_train, y_valid):
+    print("\n10. DECISION TREE DEPTH CHECK")
+
+    for depth in range(1, 11):
+        depth_model = Pipeline(
+            steps=[
+                ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+                (
+                    "classifier",
+                    DecisionTreeClassifier(
+                        max_depth=depth,
+                        random_state=RANDOM_STATE,
+                    ),
+                ),
+            ]
+        )
+
+        depth_model.fit(x_train, y_train)
+
+        train_result = depth_model.predict(x_train)
+        valid_result = depth_model.predict(x_valid)
+
+        train_accuracy = accuracy_score(y_train, train_result)
+        valid_f1 = f1_score(y_valid, valid_result, zero_division=0)
+
+        print(
+            f"Depth {depth:2d} | "
+            f"Train accuracy: {train_accuracy:.3f} | "
+            f"Validation F1: {valid_f1:.3f}"
+        )
+
+
+# ------------------------------------------------------------
+# 11. CROSS-VALIDATION AND HYPERPARAMETER SEARCH
+# ------------------------------------------------------------
+
+def tune_models(x_train, y_train):
+    folds = StratifiedKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=RANDOM_STATE,
+    )
+
+    logistic_pipeline = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            ("classifier", LogisticRegression(max_iter=1000)),
+        ]
+    )
+
+    logistic_parameters = {
+        "classifier__C": [0.01, 0.1, 1, 10, 100]
+    }
+
+    logistic_search = GridSearchCV(
+        estimator=logistic_pipeline,
+        param_grid=logistic_parameters,
+        scoring="f1",
+        cv=folds,
+        n_jobs=-1,
+    )
+
+    print("\n11. TUNING LOGISTIC REGRESSION")
+    logistic_search.fit(x_train, y_train)
+
+    print("Best Logistic parameters:", logistic_search.best_params_)
+    print("Best Logistic CV F1:", round(logistic_search.best_score_, 3))
+
+    forest_pipeline = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            (
+                "classifier",
+                RandomForestClassifier(random_state=RANDOM_STATE),
+            ),
+        ]
+    )
+
+    forest_parameters = {
+        "classifier__n_estimators": [50, 100, 150],
+        "classifier__max_depth": [3, 4, 5, 6, 8],
+        "classifier__max_features": [3, 4, 5],
+    }
+
+    forest_search = GridSearchCV(
+        estimator=forest_pipeline,
+        param_grid=forest_parameters,
+        scoring="f1",
+        cv=folds,
+        n_jobs=-1,
+    )
+
+    print("\n12. TUNING RANDOM FOREST")
+    forest_search.fit(x_train, y_train)
+
+    print("Best Random Forest parameters:", forest_search.best_params_)
+    print("Best Random Forest CV F1:", round(forest_search.best_score_, 3))
+
+    return logistic_search.best_estimator_, forest_search.best_estimator_
+# ------------------------------------------------------------
+# 11. CROSS-VALIDATION AND HYPERPARAMETER SEARCH
+# ------------------------------------------------------------
+
+def tune_models(x_train, y_train):
+    folds = StratifiedKFold(
+        n_splits=5,
+        shuffle=True,
+        random_state=RANDOM_STATE,
+    )
+
+    logistic_pipeline = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            ("classifier", LogisticRegression(max_iter=1000)),
+        ]
+    )
+
+    logistic_parameters = {
+        "classifier__C": [0.01, 0.1, 1, 10, 100]
+    }
+
+    logistic_search = GridSearchCV(
+        estimator=logistic_pipeline,
+        param_grid=logistic_parameters,
+        scoring="f1",
+        cv=folds,
+        n_jobs=-1,
+        return_train_score=True,
+    )
+
+    logistic_search.fit(x_train, y_train)
+
+    print("\n11. LOGISTIC REGRESSION GRID SEARCH")
+    print("Combinations:", len(logistic_search.cv_results_["params"]))
+    print("Best settings:", logistic_search.best_params_)
+    print("Best CV F1:", round(logistic_search.best_score_, 3))
+
+    logistic_std = logistic_search.cv_results_["std_test_score"][
+        logistic_search.best_index_
     ]
 
-    print("\nThreshold cost table:")
-    print(results_df.to_string(index=False))
+    print("CV F1 standard deviation:", round(logistic_std, 3))
 
-    return float(best["threshold"]), int(best["cost"])
+    forest_pipeline = Pipeline(
+        steps=[
+            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
+            (
+                "classifier",
+                RandomForestClassifier(random_state=RANDOM_STATE),
+            ),
+        ]
+    )
 
+    forest_parameters = {
+        "classifier__n_estimators": [50, 100, 150],
+        "classifier__max_depth": [3, 4, 5, 6, 8],
+        "classifier__max_features": [3, 4, 5],
+    }
 
-best_logistic = log_search.best_estimator_
-best_rf = rf_search.best_estimator_
+    forest_search = GridSearchCV(
+        estimator=forest_pipeline,
+        param_grid=forest_parameters,
+        scoring="f1",
+        cv=folds,
+        n_jobs=-1,
+        return_train_score=True,
+    )
 
-log_threshold, log_val_cost = find_best_threshold(
-    best_logistic,
-    X_val,
-    y_val
-)
+    forest_search.fit(x_train, y_train)
 
-rf_threshold, rf_val_cost = find_best_threshold(
-    best_rf,
-    X_val,
-    y_val
-)
+    print("\n12. RANDOM FOREST GRID SEARCH")
+    print("Combinations:", len(forest_search.cv_results_["params"]))
+    print(
+        "Expected model fits:",
+        len(forest_search.cv_results_["params"]) * 5,
+    )
+    print("Best settings:", forest_search.best_params_)
+    print("Best CV F1:", round(forest_search.best_score_, 3))
 
-print("\nBEST LOGISTIC THRESHOLD:", log_threshold)
-print("Validation cost: INR", log_val_cost)
+    forest_std = forest_search.cv_results_["std_test_score"][
+        forest_search.best_index_
+    ]
 
-print("\nBEST RANDOM FOREST THRESHOLD:", rf_threshold)
-print("Validation cost: INR", rf_val_cost)
+    print("CV F1 standard deviation:", round(forest_std, 3))
 
-
-# ============================================================
-# 13. SELECT MODEL USING VALIDATION COST ONLY
-# ============================================================
-
-if rf_val_cost <= log_val_cost:
-
-    selected_model = best_rf
-    selected_threshold = rf_threshold
-    selected_name = "Random Forest"
-
-else:
-
-    selected_model = best_logistic
-    selected_threshold = log_threshold
-    selected_name = "Logistic Regression"
-
-print("\nSELECTED MODEL:", selected_name)
-print("Selected threshold:", selected_threshold)
-print("Validation cost: INR", min(rf_val_cost, log_val_cost))
+    return logistic_search.best_estimator_, forest_search.best_estimator_
 
 
-# ============================================================
-# 14. FINAL TEST EVALUATION - ONLY ONCE
-# ============================================================
+# ------------------------------------------------------------
+# 12. CHOOSE A THRESHOLD USING THE BUSINESS COST
+# ------------------------------------------------------------
 
-print("\nFINAL TEST EVALUATION")
+def calculate_business_cost(actual, predicted):
+    tn, fp, fn, tp = confusion_matrix(
+        actual,
+        predicted,
+        labels=[0, 1],
+    ).ravel()
 
-test_probabilities = selected_model.predict_proba(
-    X_test
-)[:, 1]
+    total_cost = (
+        fn * MISSED_CHURN_COST
+        + fp * UNNECESSARY_OFFER_COST
+    )
 
-test_predictions = (
-    test_probabilities >= selected_threshold
-).astype(int)
+    return total_cost, tn, fp, fn, tp
 
-test_cost, tn, fp, fn, tp = calculate_cost(
-    y_test,
-    test_predictions
-)
 
-precision = precision_score(
-    y_test,
+def select_threshold(model, x_valid, y_valid):
+    churn_probabilities = model.predict_proba(x_valid)[:, 1]
+    threshold_rows = []
+
+    for cutoff in np.arange(0.10, 0.901, 0.05):
+        predicted_labels = (
+            churn_probabilities >= cutoff
+        ).astype(int)
+
+        cost, tn, fp, fn, tp = calculate_business_cost(
+            y_valid,
+            predicted_labels,
+        )
+
+        threshold_rows.append(
+            {
+                "threshold": round(float(cutoff), 2),
+                "cost": cost,
+                "tn": tn,
+                "fp": fp,
+                "fn": fn,
+                "tp": tp,
+            }
+        )
+
+    cost_table = pd.DataFrame(threshold_rows)
+
+    print("\nThreshold comparison:")
+    print(cost_table.to_string(index=False))
+
+    best_row = cost_table.loc[cost_table["cost"].idxmin()]
+
+    return float(best_row["threshold"]), int(best_row["cost"])
+
+
+def choose_final_model(logistic_model, forest_model, x_valid, y_valid):
+    logistic_cutoff, logistic_cost = select_threshold(
+        logistic_model,
+        x_valid,
+        y_valid,
+    )
+
+    forest_cutoff, forest_cost = select_threshold(
+        forest_model,
+        x_valid,
+        y_valid,
+    )
+
+    print("\n13. MODEL SELECTION USING VALIDATION COST")
+    print("Logistic threshold:", logistic_cutoff)
+    print("Logistic validation cost: INR", logistic_cost)
+    print("Random Forest threshold:", forest_cutoff)
+    print("Random Forest validation cost: INR", forest_cost)
+
+    if forest_cost <= logistic_cost:
+        selected_name = "Random Forest"
+        selected_cutoff = forest_cutoff
+        selected_cost = forest_cost
+    else:
+        selected_name = "Logistic Regression"
+        selected_cutoff = logistic_cutoff
+        selected_cost = logistic_cost
+
+    print("Selected model:", selected_name)
+    print("Selected threshold:", selected_cutoff)
+    print("Selected validation cost: INR", selected_cost)
+
+    model_results = {
+        "Logistic Regression": {
+            "model": logistic_model,
+            "threshold": logistic_cutoff,
+            "validation_cost": logistic_cost,
+        },
+        "Random Forest": {
+            "model": forest_model,
+            "threshold": forest_cutoff,
+            "validation_cost": forest_cost,
+        },
+    }
+
+    return model_results, selected_name
+
+
+# ------------------------------------------------------------
+# 13. FINAL TEST - HELD-OUT TEST SET
+# ------------------------------------------------------------
+
+def evaluate_model_on_test(model, cutoff, model_name, x_test, y_test):
+    probabilities = model.predict_proba(x_test)[:, 1]
+    predictions = (probabilities >= cutoff).astype(int)
+
+    cost, tn, fp, fn, tp = calculate_business_cost(
+        y_test,
+        predictions,
+    )
+
+    precision = precision_score(
+        y_test, predictions, zero_division=0
+    )
+
+    recall = recall_score(
+        y_test, predictions, zero_division=0
+    )
+
+    f1 = f1_score(
+        y_test, predictions, zero_division=0
+    )
+
+    print("\n" + "=" * 58)
+    print("TEST RESULTS -", model_name.upper())
+    print("Threshold selected on validation set:", cutoff)
+    print("True negatives:", tn)
+    print("False positives:", fp)
+    print("False negatives:", fn)
+    print("True positives:", tp)
+    print("Precision:", round(precision, 3))
+    print("Recall:", round(recall, 3))
+    print("F1:", round(f1, 3))
+    print("Total business cost: INR", cost)
+
+    no_action_cost = int(y_test.sum()) * MISSED_CHURN_COST
+
+    offer_all_cost = (
+        int((y_test == 0).sum()) * UNNECESSARY_OFFER_COST
+    )
+
+    print("No-action policy cost: INR", no_action_cost)
+    print("Offer-everyone policy cost: INR", offer_all_cost)
+
+    return {
+        "probabilities": probabilities,
+        "predictions": predictions,
+        "cost": cost,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+        "tp": tp,
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+    }
+
+
+# ------------------------------------------------------------
+# 14. REVIEW IMPORTANT FEATURES
+# ------------------------------------------------------------
+
+def show_feature_insights(forest_model, logistic_model):
+    print("\n15. RANDOM FOREST FEATURE IMPORTANCE")
+
+    forest_preprocessor = forest_model.named_steps["prepare"]
+    forest_classifier = forest_model.named_steps["classifier"]
+
+    forest_feature_names = forest_preprocessor.get_feature_names_out()
+
+    forest_importance = pd.DataFrame(
+        {
+            "feature": forest_feature_names,
+            "importance": forest_classifier.feature_importances_,
+        }
+    ).sort_values(
+        "importance",
+        ascending=False,
+    )
+
+    print(forest_importance.head(5).to_string(index=False))
+
+    print("\n16. LOGISTIC REGRESSION COEFFICIENTS")
+
+    logistic_preprocessor = logistic_model.named_steps["prepare"]
+    logistic_classifier = logistic_model.named_steps["classifier"]
+
+    logistic_feature_names = logistic_preprocessor.get_feature_names_out()
+
+    coefficient_table = pd.DataFrame(
+        {
+            "feature": logistic_feature_names,
+            "coefficient": logistic_classifier.coef_[0],
+        }
+    )
+
+    features_to_show = [
+        "numeric__support_calls_90d",
+        "numeric__tenure_months",
+        "numeric__n_failed_6m",
+    ]
+
+    selected_rows = coefficient_table[
+        coefficient_table["feature"].isin(features_to_show)
+    ]
+
+    if selected_rows.empty:
+        print(
+            "Selected coefficients were not found; "
+            "showing the top weights."
+        )
+
+        print(
+            coefficient_table.assign(
+                absolute_weight=coefficient_table["coefficient"].abs()
+            )
+            .sort_values("absolute_weight", ascending=False)
+            .head(10)
+            .to_string(index=False)
+        )
+    else:
+        print(selected_rows.to_string(index=False))
+
+
+# ------------------------------------------------------------
+# 15. SAVE THE MODEL AND PART C PREDICTION SCORES
+# ------------------------------------------------------------
+
+def save_model_and_scores(
+    selected_model,
+    selected_cutoff,
+    test_probabilities,
     test_predictions,
-    zero_division=0
-)
-
-recall = recall_score(
+    model_df,
+    x_test,
     y_test,
-    test_predictions,
-    zero_division=0
-)
+):
+    model_file = RESULTS_DIR / "churn_model.joblib"
 
-f1 = f1_score(
-    y_test,
-    test_predictions,
-    zero_division=0
-)
+    joblib.dump(selected_model, model_file)
 
-print("Model:", selected_name)
-print("Threshold:", selected_threshold)
+    print("\n17. MODEL SAVED:", model_file)
 
-print("\nConfusion Matrix Counts")
-print("True Negatives:", tn)
-print("False Positives:", fp)
-print("False Negatives:", fn)
-print("True Positives:", tp)
+    restored_model = joblib.load(model_file)
 
-print("\nTest Metrics")
-print("Precision:", round(precision, 3))
-print("Recall:", round(recall, 3))
-print("F1:", round(f1, 3))
-print("Total business cost: INR", test_cost)
+    restored_probabilities = restored_model.predict_proba(
+        x_test
+    )[:, 1]
 
-no_action_cost = int(y_test.sum()) * MISS_COST
+    restored_predictions = (
+        restored_probabilities >= selected_cutoff
+    ).astype(int)
 
-offer_everyone_cost = (
-    int((y_test == 0).sum()) * OFFER_COST
-)
+    print(
+        "Predictions reproduced exactly:",
+        np.array_equal(test_predictions, restored_predictions),
+    )
 
-print("\nBUSINESS POLICY COMPARISON")
-print("No action cost: INR", no_action_cost)
-print("Offer everybody cost: INR", offer_everyone_cost)
-print("Model cost: INR", test_cost)
+    score_table = pd.DataFrame(
+        {
+            "subscriber_id": model_df.loc[
+                x_test.index, "subscriber_id"
+            ].values,
+            "churn_probability": test_probabilities,
+            "churned": y_test.values,
+        }
+    )
 
-print(
-    "Percentage of no-action cost:",
-    round(test_cost / no_action_cost * 100, 2),
-    "%"
-)
+    scores_file = RESULTS_DIR / "test_scores.csv"
 
-print("\nACCEPTANCE CHECKS")
-print("Cost <= 74160:", test_cost <= 74160)
-print("Recall >= 0.55:", recall >= 0.55)
-print("F1 >= 0.50:", f1 >= 0.50)
+    score_table.to_csv(scores_file, index=False)
+
+    print("\n18. TEST SCORES EXPORTED")
+    print("Saved file:", scores_file)
+    print("Number of rows:", len(score_table))
+    print("Columns:", score_table.columns.tolist())
+
+    return model_file, scores_file
 
 
-# ============================================================
-# 15. FEATURE IMPORTANCE - RANDOM FOREST
-# ============================================================
+# ------------------------------------------------------------
+# 16. RUN THE COMPLETE PART B WORKFLOW
+# ------------------------------------------------------------
 
-print("\nRANDOM FOREST FEATURE IMPORTANCE")
+def main():
+    subscribers, recharges = load_project_data()
 
-rf_preprocessor = best_rf.named_steps["preprocessor"]
-rf_estimator = best_rf.named_steps["model"]
+    inspect_churn_target(subscribers)
 
-feature_names = rf_preprocessor.get_feature_names_out()
-importances = rf_estimator.feature_importances_
+    recharge_features = build_recharge_features(recharges)
 
-importance_df = pd.DataFrame({
-    "feature": feature_names,
-    "importance": importances
-}).sort_values(
-    "importance",
-    ascending=False
-)
+    combined_data = join_subscriber_and_recharge_data(
+        subscribers,
+        recharge_features,
+    )
 
-print(importance_df.head(5).to_string(index=False))
+    model_data, x, y = prepare_model_data(combined_data)
+
+    (
+        x_train,
+        x_valid,
+        x_test,
+        y_train,
+        y_valid,
+        y_test,
+    ) = split_data(x, y)
+
+    preprocessing = make_preprocessor(
+        NUMBER_COLUMNS,
+        CATEGORY_COLUMNS,
+    )
+
+    check_preprocessing(
+        preprocessing,
+        x_train,
+        x_valid,
+        model_data,
+    )
+
+    run_leakage_comparison(
+        model_data,
+        x_train,
+        x_valid,
+        y_train,
+        y_valid,
+    )
+
+    train_initial_models(
+        x_train,
+        x_valid,
+        y_train,
+        y_valid,
+    )
+
+    test_tree_depths(
+        x_train,
+        x_valid,
+        y_train,
+        y_valid,
+    )
+
+    best_logistic, best_forest = tune_models(
+        x_train,
+        y_train,
+    )
+
+    # Select thresholds using validation data only.
+    model_results, selected_name = choose_final_model(
+        best_logistic,
+        best_forest,
+        x_valid,
+        y_valid,
+    )
+
+    # Evaluate both tuned models on the held-out test set.
+    test_results = {}
+
+    for model_name, details in model_results.items():
+        test_results[model_name] = evaluate_model_on_test(
+            details["model"],
+            details["threshold"],
+            model_name,
+            x_test,
+            y_test,
+        )
+
+    selected_model = model_results[selected_name]["model"]
+    selected_cutoff = model_results[selected_name]["threshold"]
+    selected_test_results = test_results[selected_name]
+
+    no_action_cost = int(y_test.sum()) * MISSED_CHURN_COST
+    maximum_allowed_cost = 0.60 * no_action_cost
+
+    print("\nSELECTED MODEL ACCEPTANCE CHECK")
+
+    print(
+        "Cost <= 60% of no-action cost:",
+        selected_test_results["cost"] <= maximum_allowed_cost,
+        f"(limit INR {maximum_allowed_cost:.0f})",
+    )
+
+    print(
+        "Recall >= 0.55:",
+        selected_test_results["recall"] >= 0.55,
+    )
+
+    print(
+        "F1 >= 0.50:",
+        selected_test_results["f1"] >= 0.50,
+    )
+
+    show_feature_insights(
+        best_forest,
+        best_logistic,
+    )
+
+    save_model_and_scores(
+        selected_model,
+        selected_cutoff,
+        selected_test_results["probabilities"],
+        selected_test_results["predictions"],
+        model_data,
+        x_test,
+        y_test,
+    )
 
 
-# ============================================================
-# 16. LOGISTIC REGRESSION COEFFICIENTS
-# ============================================================
-
-print("\nLOGISTIC REGRESSION COEFFICIENTS")
-
-log_preprocessor = best_logistic.named_steps["preprocessor"]
-log_estimator = best_logistic.named_steps["model"]
-
-log_feature_names = log_preprocessor.get_feature_names_out()
-coefficients = log_estimator.coef_[0]
-
-coefficient_df = pd.DataFrame({
-    "feature": log_feature_names,
-    "coefficient": coefficients
-})
-
-important_log_features = [
-    "num__support_calls_90d",
-    "num__tenure_months",
-    "num__n_failed_6m"
-]
-
-print(
-    coefficient_df[
-        coefficient_df["feature"].isin(important_log_features)
-    ].to_string(index=False)
-)
-
-
-# ============================================================
-# 17. SAVE MODEL AND VERIFY RELOADING
-# ============================================================
-
-print("\nSAVING MODEL")
-
-model_path = OUTPUT_DIR / "churn_model.joblib"
-
-joblib.dump(selected_model, model_path)
-
-print("Model saved:", model_path)
-
-loaded_model = joblib.load(model_path)
-
-reloaded_probabilities = loaded_model.predict_proba(
-    X_test
-)[:, 1]
-
-reloaded_predictions = (
-    reloaded_probabilities >= selected_threshold
-).astype(int)
-
-print(
-    "Predictions reproduced exactly:",
-    np.array_equal(test_predictions, reloaded_predictions)
-)
-
-
-# ============================================================
-# 18. SAVE TEST SCORES FOR PART C
-# ============================================================
-
-test_scores = pd.DataFrame({
-    "subscriber_id": data.loc[X_test.index, "subscriber_id"].values,
-    "churn_probability": test_probabilities,
-    "churned": y_test.values
-})
-
-test_scores_path = OUTPUT_DIR / "test_scores.csv"
-
-test_scores.to_csv(
-    test_scores_path,
-    index=False
-)
-
-print("\nTEST SCORES SAVED")
-print("File:", test_scores_path)
-print("Rows:", len(test_scores))
-print("Columns:", test_scores.columns.tolist())
-
-
-# ============================================================
-# 19. COMPLETION
-# ============================================================
-
-print("\n" + "=" * 60)
-print("PART B EXECUTION COMPLETED")
-print("=" * 60)
-
-print("Selected model:", selected_name)
-print("Selected threshold:", selected_threshold)
-print("Test business cost: INR", test_cost)
-
-print("\nGenerated files:")
-print("1. outputs/churn_model.joblib")
-print("2. outputs/test_scores.csv")
-
-print("\nNext: Part C - Segments, Spend Model and Revenue at Risk")
+if __name__ == "__main__":
+    main()
