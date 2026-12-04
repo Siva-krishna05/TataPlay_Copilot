@@ -204,9 +204,9 @@ I selected Random Forest with a threshold of 0.30 because it achieved the lowest
 |---|---|---|
 | support_calls_90d | 0.196 | More support calls may indicate customer dissatisfaction or unresolved issues, making it an important churn signal. |
 | recency_days | 0.091 | More days since the last successful recharge may indicate reduced customer engagement. |
-| tenure_months | 0.082 | Customer subscription duration helps indentify difference in churn patterns between new and long-term subscribers. |
+| tenure_months | 0.082 | Customer subscription duration helps identify difference in churn patterns between new and long-term subscribers. |
 | n_success_6m | 0.079 | The number of successful recharges indicates customer recharge activity and engagement. |
-| hd_hours_per_week | 0.067 | Higher HD usage may reflect stronger service engagement and help distinguish churn patters. |
+| hd_hours_per_week | 0.067 | Higher HD usage may reflect stronger service engagement and help distinguish churn patterns. |
 
 **Logistic regression coefficients (scaled features):**
 
