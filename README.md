@@ -143,4 +143,4 @@ Decision tree depth sweep (training accuracy and validation F1):
 | 9 | 0.944 | 0.468 |
 | 10 | 0.957 | 0.440 |
 
-Training accuracy keeps rising with depth because deeper trees learn increasingly complex patterns, including noise and specific training examples, leading to overfitting. Validation F1 peaks at depth 6 (0.545) and then falls, so i would choose max_depth=6 because it provides the best validation performance among the tested depths.
+Training accuracy keeps rising with depth because deeper trees learn increasingly complex patterns, including noise and specific training examples, leading to overfitting. Validation F1 peaks at depth 6 (0.545) and then falls, so I would choose max_depth=6 because it provides the best validation performance among the tested depths.
