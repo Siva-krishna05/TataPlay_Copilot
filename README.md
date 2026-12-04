@@ -66,3 +66,35 @@ When two subscribers have the same total spending in a city, RANK and DENSE_RANK
 | What does a wrong prediction cost? | 1.False Negative (missed churner): INR 1,200. 2.False Positive (unnecessary retention offer): INR 300. |
 
 Class balance: 514 of 2,400 subscribers churned (21.42%).
+
+### 2. Modelling table, split, leakage
+
+**Recharge features (as of 2026-03-31):** 
+n_success_6m counts successful recharges in the previous six months, while n_failure_6m counts failed recharges during the same period. recency_days measures the number of days since the subscriber's most recent successful recharge as of 2026-03-31.
+
+**Modelling table:** 
+2,400 rows x 20 columns, with 76 subscribers missing recency (no successful recharge in the window).
+
+**Split:**
+
+| Set | Rows | Churners |
+|---|---|---|
+| Train | 1,440 | 308 |
+| Validation | 480 | 103 |
+| Test | 480 | 103 |
+
+Train: Used to fit the model and learn patterns from subscriber data.
+Validation: Used to compare models, tune hyperparameters and select the best classification threshold.
+Test: Used only once after final model selection to evaluate performance on unseen data.
+
+**Leakage:** The two leakage columns are:
+1.closure_request_logged - Contains information about a closure request, which may only become available when the subscriber is already initiating churn.
+
+2.next_cycle_recharge_inr - Contains future recharge information that is not available at the prediction time.
+
+| Model | Accuracy | Churn F1 |
+|---|---|---|
+| With leakage | 0.983 | 0.961 |
+| Without leakage | 0.823 | 0.514 |
+
+The leaky model achieves artificially high performance because it uses information that would not be available when making real world prediction. Therefore, its scores cannot represent genuine predictive ability, and deploying it would result in unreliable expectations.
