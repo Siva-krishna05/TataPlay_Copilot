@@ -118,3 +118,29 @@ Imputation, scaling and encoding were fitted on training rows only. No validatio
 - Full-data mean of tenure_months: 22.46
 
 The training mean differs from the full-data mean because the training set contains only 60% of the subscribers, while the full-data mean includes all subscribers, including validation and test rows.
+
+### 4. Baselines and overfitting
+
+| Model | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Majority (always stayer) | 0.785 | 0.000 | 0.000 | 0.000 |
+| Logistic regression | 0.833 | 0.646 | 0.495 | 0.560 |
+| Decision tree (unrestricted) | 1.000 (train) | - | - | 0.459 (validation) |
+| Random forest (default) | 1.000 (train) | - | - | 0.514 (validation) |
+
+Decision tree depth sweep (training accuracy and validation F1):
+
+| max_depth | Train accuracy | Validation F1 |
+|---|---|---|
+| 1 | 0.815 | 0.434 |
+| 2 | 0.832 | 0.413 |
+| 3 | 0.839 | 0.408 |
+| 4 | 0.844 | 0.422 |
+| 5 | 0.863 | 0.529 |
+| 6 | 0.883 | 0.545 |
+| 7 | 0.908 | 0.488 |
+| 8 | 0.924 | 0.489 |
+| 9 | 0.944 | 0.468 |
+| 10 | 0.957 | 0.440 |
+
+Training accuracy keeps rising with depth because deeper trees learn increasingly complex patterns, including noise and specific training examples, leading to overfitting. Validation F1 peaks at depth 6 (0.545) and then falls, so i would choose max_depth=6 because it provides the best validation performance among the tested depths.
