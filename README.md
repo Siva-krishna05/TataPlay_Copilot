@@ -8,10 +8,20 @@ A capstone repository with four connected parts. Part A turns the raw exports in
 2. `.\venv\Scripts\Activate.ps1`
 3. `pip install -r requirements.txt`
 4. `python generate_data.py`
-5. `python src/part_a_audit.py`
-6. `python src/part_a_clean.py`
-7. `python src/part_a_store.py`
-8. `python src/part_a_queries.py`
+5. `python mock_llm.py`
+6. `python src/part_a_audit.py`
+7. `python src/part_a_clean.py`
+8. `python src/part_a_store.py`
+9. `python src/part_a_queries.py`
+10. `python src/part_b_churn.py`
+11. `python src/part_c_segments.py`
+12. `python src/llm_client.py`
+13. `python src/part_d_classifier.py`
+14. `python src/part_d_extraction.py`
+15. `python src/part_d_rag.py`
+16. `python src/features.py`
+17. `python src/copilot.py`
+
 
 ## Part A
 
@@ -392,7 +402,7 @@ Settings: model `openai/gpt-4o-mini`; retries on 429 only, max 3, wait `0.05 × 
 | No Authorization header | 401 | 401 |
 | Wrong URL | 404 | 404 |
 | max_tokens=3 | finish_reason "length" | finish_reason "length" |
-| "What is my name?" memory test | Your name is Siva. | Your name is Siva. |
+| "What is my name?" memory test | Your name is Asha. | Your name is Asha. |
 | 30 calls (33 total with retries) | 3 rate-limited responses | 3 rate-limited responses |
 
 Retrying only on 429 is correct because rate limits are temporary, whereas 400, 401 and 404 errors require fixing the request, credentials or endpoint.
@@ -402,8 +412,8 @@ Retrying only on 429 is correct because rate limits are temporary, whereas 400, 
 | Prompt | Valid labels | Correct |
 |---|---|---|
 | Weak | 0 of 146 | n/a |
-| Zero-shot | 146 of 146 | 123 (84.25%) |
-| Few-shot | 146 of 146 | 123 (84.25%) |
+| Zero-shot | 123 of 146 | 123 (84.25%) |
+| Few-shot | 142 of 146 | 142 (97.26%) |
 
 Rate limits recovered: 18 per run.
 
