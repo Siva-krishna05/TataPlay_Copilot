@@ -402,7 +402,7 @@ Settings: model `openai/gpt-4o-mini`; retries on 429 only, max 3, wait `0.05 × 
 | No Authorization header | 401 | 401 |
 | Wrong URL | 404 | 404 |
 | max_tokens=3 | finish_reason "length" | finish_reason "length" |
-| "What is my name?" memory test | Your name is Asha. | Your name is Asha. |
+| "What is my name?" memory test | Asha. | Asha. |
 | 30 calls (33 total with retries) | 3 rate-limited responses | 3 rate-limited responses |
 
 Retrying only on 429 is correct because rate limits are temporary, whereas 400, 401 and 404 errors require fixing the request, credentials or endpoint.
@@ -429,7 +429,7 @@ Pydantic model `TicketRecord`: subscriber_id, category (billing, signal, plan_ch
 |---|---|---|
 | `"3"` | becomes 3 | urgency: integer coercion |
 | `urgency=9` | fails | urgency: less_than_equal |
-| `category="refund"` | fails | urgency: literal_error |
+| `category="refund"` | fails | category: literal_error |
 
 Retries: up to 2, with a `VALIDATION ERROR:` message. Tickets that still fail become `manual_review`.
 
@@ -439,7 +439,7 @@ Retries: up to 2, with a `VALIDATION ERROR:` message. Tickets that still fail be
 | Valid after one retry | 28 |
 | manual_review | 4 |
 
-First-attempt failures: 32. Rate limits recovered: 18.
+First-attempt failures: 32. Rate limits recovered: 23.
 
 Manual review is safer than guessing a value because incorrect subscriber information or ticket categories could lead to inappropriate customer actions.
 
@@ -456,7 +456,7 @@ Chunking: size 400, overlap 60. Store in ChromaDB, cosine distance. Evaluated on
 | Chosen threshold / margin | 0.32 / approximately 0.03 |
 | Keyword baseline | 9 of 12 |
 
-Chunk size comparison (size 200, overlap 30): 25 the fact appeared in top 3 for 11 of 12.
+Chunk size comparison (size 200, overlap 30): 25 chunks were created, and the correct fact appeared in the top 3 results for 8 of 12 answerable questions.
 
 The threshold sits between the lowest answerable similarity (0.334) and the highest unanswerable similarity (0.3037), helping distinguish relevant questions from unanswerable ones. A margin of about 0.03 is a weakness because the similarity gap is narrow, making borderline questions difficult to classify reliably.
 
