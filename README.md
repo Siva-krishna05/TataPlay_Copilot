@@ -246,6 +246,8 @@ I applied `StandardScaler` before clustering because the features have different
 
 I selected K=4 because the elbow curve shows diminishing improvements in inertia after this point. Although K=3 has a slightly higher silhouette score, K=4 provides four useful and interpretable subscriber groups. It also gives a practical balance between cluster separation and business understanding.
 
+Inertia decreases as K increases because more clusters allow subscribers to be grouped closer to their respective centroids. K=2 has the highest silhouette score because it provides better overall cluster separation in this dataset, but it creates only two broad groups. Therefore, I considered the elbow curve, silhouette scores and business interpretability together before selecting K=4.
+
 ### 2. Segment Profiles and Business Interpretation
 
 After fitting K-Means with K=4, I calculated the size, average tenure, average weekly viewing hours, average monthly recharge and churn rate for each segment.
@@ -259,10 +261,19 @@ After fitting K-Means with K=4, I calculated the size, average tenure, average w
 
 **Business interpretation:**
 
-- **Premium:** Segment 2 has the highest average monthly recharge of INR 942.32 and the lowest churn rate of 10.62%.
-- **At-Risk:** Segment 3 has the highest churn rate of 32.78% and the lowest average tenure of 6.32 months. These subscribers need retention attention.
+- **Premium Subscribers:** Segment 2 has the highest average monthly recharge of INR 942.32 and the lowest churn rate of 10.62%.
+- **At-Risk Subscribers:** Segment 3 has the highest churn rate of 32.78% and the lowest average tenure of 6.32 months. These subscribers need retention attention.
 - **Segment 0:** Subscribers have lower viewing hours and the lowest average monthly recharge.
 - **Segment 1:** Subscribers have longer tenure, moderate viewing hours and moderate recharge values.
+
+| Segment ID | Segment Name | Recommended Action |
+|---|---|---|
+| 0 | Budget Low-Engagement | Offer affordable add-on packs and personalised content to improve engagement. |
+| 1 | Loyal Moderate-Viewers | Recommend personalised content based on viewing preferences to maintain engagement. |
+| 2 | Premium Subscribers | Provide loyalty rewards and exclusive premium benefits to retain high-value subscribers. |
+| 3 | At-Risk Subscribers | Prioritise retention campaigns, personalised offers and follow-ups to reduce churn. |
+
+**Note:** Cluster IDs are arbitrary labels assigned by K-Means and do not represent any ranking or order of subscriber importance.
 
 ### 3. Assigning a New Subscriber
 
@@ -295,7 +306,9 @@ I calculated correlations among the four viewing-related features and identified
 | hd_hours_per_week and sports_hours_per_week | 0.927 |
 | hd_hours_per_week and channels_watched | 0.921 |
 
-These high correlations indicate multicollinearity. Some viewing features contain overlapping information, which can make individual regression coefficients unstable and difficult to interpret.
+**Business Interpretation:**
+
+The viewing-related features show strong positive correlations, indicating that they contain overlapping information. This multicollinearity can make individual regression coefficients unstable, which is why I compared Linear Regression, Ridge and Lasso models.
 
 ### 5. Linear Regression, Ridge and Lasso
 
