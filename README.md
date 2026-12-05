@@ -446,7 +446,7 @@ Chunking: size 400, overlap 60. Store in ChromaDB, cosine distance. Evaluated on
 | Chosen threshold / margin | 0.32 / approximately 0.03 |
 | Keyword baseline | 9 of 12 |
 
-Chunk size comparison (size 200, overlap 30): 25; the fact appeared in top 3 for 11 of 12.
+Chunk size comparison (size 200, overlap 30): 25 the fact appeared in top 3 for 11 of 12.
 
 The threshold sits between the lowest answerable similarity (0.334) and the highest unanswerable similarity (0.3037), helping distinguish relevant questions from unanswerable ones. A margin of about 0.03 is a weakness because the similarity gap is narrow, making borderline questions difficult to classify reliably.
 
