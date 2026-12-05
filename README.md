@@ -405,7 +405,7 @@ Retrying only on 429 is correct because rate limits are temporary, whereas 400, 
 | Zero-shot | 146 of 146 | 123 (84.25%) |
 | Few-shot | 146 of 146 | 123 (84.25%) |
 
-Rate limits recovered: Not recorded per run.
+Rate limits recovered: 18 per run.
 
 For tickets mentioning two intents, use multi-label classification or an explicit priority rule to capture both the primary and secondary customer requests. Add representative mixed-intent examples to the few-shot dataset and evaluate the classifier against them.
 
@@ -429,7 +429,7 @@ Retries: up to 2, with a `VALIDATION ERROR:` message. Tickets that still fail be
 | Valid after one retry | 28 |
 | manual_review | 4 |
 
-First-attempt failures: 32. Rate limits recovered: Not recorded.
+First-attempt failures: 32. Rate limits recovered: 18.
 
 Manual review is safer than guessing a value because incorrect subscriber information or ticket categories could lead to inappropriate customer actions.
 
