@@ -380,3 +380,100 @@ Part C generated the following output files:
 - `outputs/correlation_matrix.csv` — feature correlation results.
 
 **Part C status:** K-Means clustering, segment profiling, new-subscriber assignment, correlation analysis, regression comparison, Lasso feature selection, coefficient stability and revenue-at-risk ranking were executed successfully.
+
+## Part D: Support Copilot
+
+### 1. Reliable client (call_llm)
+
+Settings: model `openai/gpt-4o-mini`; retries on 429 only, max 3, wait `0.05 × 2^n` seconds; 400, 401 and 404 raise an error at once; `LLM_MODE=live` switches the endpoint; no key in code.
+
+| Demonstration | Expected | Result |
+|---|---|---|
+| No Authorization header | 401 | 401 |
+| Wrong URL | 404 | 404 |
+| max_tokens=3 | finish_reason "length" | finish_reason "length" |
+| "What is my name?" memory test | Your name is Siva. | Your name is Siva. |
+| 30 calls (33 total with retries) | 3 rate-limited responses | 3 rate-limited responses |
+
+Retrying only on 429 is correct because rate limits are temporary, whereas 400, 401 and 404 errors require fixing the request, credentials or endpoint.
+
+### 2. Prompts and classifier
+
+| Prompt | Valid labels | Correct |
+|---|---|---|
+| Weak | 0 of 146 | n/a |
+| Zero-shot | 146 of 146 | 123 (84.25%) |
+| Few-shot | 146 of 146 | 123 (84.25%) |
+
+Rate limits recovered: Not recorded per run.
+
+For tickets mentioning two intents, use multi-label classification or an explicit priority rule to capture both the primary and secondary customer requests. Add representative mixed-intent examples to the few-shot dataset and evaluate the classifier against them.
+
+Chain-of-thought prompting is worth its extra cost when tickets contain multiple issues, ambiguous wording or conflicting information that requires careful reasoning. For simple tickets with one clear intent, a short structured prompt is more efficient.
+
+### 3. Validated extraction
+
+Pydantic model `TicketRecord`: subscriber_id, category (billing, signal, plan_change, cancellation, other), urgency (integer 1 to 5), wants_refund (bool).
+
+| Hand-made input | Expected | Field and error type |
+|---|---|---|
+| `"3"` | becomes 3 | urgency: integer coercion |
+| `urgency=9` | fails | urgency: less_than_equal |
+| `category="refund"` | fails | urgency: literal_error |
+
+Retries: up to 2, with a `VALIDATION ERROR:` message. Tickets that still fail become `manual_review`.
+
+| Outcome | Count |
+|---|---|
+| Valid first time | 118 |
+| Valid after one retry | 28 |
+| manual_review | 4 |
+
+First-attempt failures: 32. Rate limits recovered: Not recorded.
+
+Manual review is safer than guessing a value because incorrect subscriber information or ticket categories could lead to inappropriate customer actions.
+
+### 4. Policy assistant
+
+Chunking: size 400, overlap 60. Store in ChromaDB, cosine distance. Evaluated on 16 questions (12 answerable, 4 unanswerable).
+
+| Measure | Result |
+|---|---|
+| Chunks | Not recorded |
+| Answerable questions with the correct file in top 3 | 12 of 12 |
+| Answerable top-1 similarity range | 0.334 to 0.6366 |
+| Unanswerable top-1 similarity values | 0.0694, -0.0466, 0.2954, 0.3037 |
+| Chosen threshold / margin | 0.32 / approximately 0.03 |
+| Keyword baseline | 9 of 12 |
+
+Chunk size comparison (size 200, overlap 30): Not recorded; the fact appeared in top 3 for Not recorded of 12.
+
+The threshold sits between the lowest answerable similarity (0.334) and the highest unanswerable similarity (0.3037), helping distinguish relevant questions from unanswerable ones. A margin of about 0.03 is a weakness because the similarity gap is narrow, making borderline questions difficult to classify reliably.
+
+### 5. Retention briefs
+
+Each of the 15 priority subscribers gets one JSON brief, checked with a `RetentionBrief` model and consistency checks.
+
+Risk bands: High at 0.40 or more, Medium at 0.20 or more, otherwise Low.
+
+| Risk band and facts | Offer |
+|---|---|
+| High, 3 or more failed recharges in six months | Auto-renew setup call and 7-day grace extension |
+| High, otherwise, tenure 12 months or more | 15% loyalty discount on the next three recharges |
+| High, otherwise | Free add-on pack for 2 months |
+| Medium or Low | No retention offer |
+
+| Check | Result |
+|---|---|
+| Briefs validated | 15 of 15 |
+| Consistency checks passed | yes |
+| Offer rule followed | 15 of 15 |
+
+Consistency checks compare the generated subscriber ID, risk band, policy source and recommended action against the original subscriber facts and retention rules, catching inconsistent recommendations.
+
+### Part D outputs
+
+- `outputs/ticket_classification.csv`
+- `outputs/ticket_extractions.jsonl`
+- `outputs/rag_eval.csv`
+- `outputs/retention_briefs.jsonl`
