@@ -1,5 +1,5 @@
 from pathlib import Path
-
+from features import build_recharge_features
 import joblib
 import numpy as np
 import pandas as pd
@@ -42,8 +42,64 @@ UNNECESSARY_OFFER_COST = 300
 # ------------------------------------------------------------
 
 def load_project_data():
-    subscriber_df = pd.read_csv(CLEAN_DATA_DIR / "subscribers.csv")
-    recharge_df = pd.read_csv(CLEAN_DATA_DIR / "recharges.csv")
+    subscriber_file = CLEAN_DATA_DIR / "subscribers.csv"
+    recharge_file = CLEAN_DATA_DIR / "recharges.csv"
+
+    missing_files = [
+        str(path)
+        for path in (subscriber_file, recharge_file)
+        if not path.exists()
+    ]
+
+    if missing_files:
+        raise FileNotFoundError(
+            "Required Part A clean-data file(s) not found:\n"
+            + "\n".join(missing_files)
+            + "\nRun Part A first and confirm the files are inside data/clean/."
+        )
+
+    subscriber_df = pd.read_csv(subscriber_file)
+    recharge_df = pd.read_csv(recharge_file)
+
+    required_subscriber_columns = {
+    "subscriber_id",
+    "churned",
+    "tenure_months",
+    "age",
+    "add_on_count",
+    "monthly_recharge_inr",
+    "hours_watched_per_week",
+    "hd_hours_per_week",
+    "sports_hours_per_week",
+    "channels_watched",
+    "support_calls_90d",
+    "city",
+    "plan_id",
+    "payment_mode",
+    "auto_renew",
+    "next_cycle_recharge_inr",
+    "closure_request_logged",
+}
+
+    missing_subscriber_columns = required_subscriber_columns - set(subscriber_df.columns)
+
+    if missing_subscriber_columns:
+        raise ValueError(
+            "subscribers.csv is missing required column(s): "
+            + ", ".join(sorted(missing_subscriber_columns))
+        )
+
+    required_recharge_columns = {
+        "subscriber_id", "recharge_date", "amount_inr", "status"
+    }
+
+    missing_recharge_columns = required_recharge_columns - set(recharge_df.columns)
+
+    if missing_recharge_columns:
+        raise ValueError(
+            "recharges.csv is missing required column(s): "
+            + ", ".join(sorted(missing_recharge_columns))
+        )
 
     print("\n" + "=" * 58)
     print("PART B - SUBSCRIBER CHURN PREDICTION")
@@ -89,68 +145,6 @@ def inspect_churn_target(subscriber_df):
 # ------------------------------------------------------------
 # 4. CREATE FEATURES FROM THE RECHARGE HISTORY
 # ------------------------------------------------------------
-
-def build_recharge_features(recharge_df):
-    recharge_df = recharge_df.copy()
-
-    recharge_df["recharge_date"] = pd.to_datetime(
-        recharge_df["recharge_date"], errors="coerce"
-    )
-    recharge_df["status"] = (
-        recharge_df["status"].astype(str).str.strip().str.lower()
-    )
-
-    window_start = AS_OF_DATE - pd.DateOffset(months=6)
-
-    before_snapshot = recharge_df[
-        recharge_df["recharge_date"] <= AS_OF_DATE
-    ].copy()
-
-    six_months = before_snapshot[
-        before_snapshot["recharge_date"] > window_start
-    ].copy()
-
-    successful_six_months = six_months[
-        six_months["status"] == "success"
-    ]
-    failed_six_months = six_months[
-        six_months["status"] == "failed"
-    ]
-
-    success_total = (
-        successful_six_months.groupby("subscriber_id")
-        .size()
-        .rename("n_success_6m")
-    )
-
-    failed_total = (
-        failed_six_months.groupby("subscriber_id")
-        .size()
-        .rename("n_failed_6m")
-    )
-
-    # Recency is calculated using all successful recharges
-    # up to the snapshot date, not only the six-month window.
-    all_successful = before_snapshot[
-        before_snapshot["status"] == "success"
-    ]
-
-    last_success_date = all_successful.groupby("subscriber_id")[
-        "recharge_date"
-    ].max()
-
-    days_since_success = (
-        AS_OF_DATE - last_success_date
-    ).dt.days.rename("recency_days")
-
-    features = pd.concat(
-        [success_total, failed_total, days_since_success], axis=1
-    )
-
-    print("\n2. RECHARGE FEATURES")
-
-    return features
-
 
 def join_subscriber_and_recharge_data(subscriber_df, recharge_features):
     model_df = subscriber_df.merge(
@@ -250,6 +244,8 @@ def split_data(predictors, target):
     print("Test rows:", len(x_test), "| Churners:", int(y_test.sum()))
 
     return x_train, x_valid, x_test, y_train, y_valid, y_test
+
+
 # ------------------------------------------------------------
 # 7. PREPROCESSING PIPELINE
 # ------------------------------------------------------------
@@ -530,73 +526,6 @@ def test_tree_depths(x_train, x_valid, y_train, y_valid):
         )
 
 
-# ------------------------------------------------------------
-# 11. CROSS-VALIDATION AND HYPERPARAMETER SEARCH
-# ------------------------------------------------------------
-
-def tune_models(x_train, y_train):
-    folds = StratifiedKFold(
-        n_splits=5,
-        shuffle=True,
-        random_state=RANDOM_STATE,
-    )
-
-    logistic_pipeline = Pipeline(
-        steps=[
-            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
-            ("classifier", LogisticRegression(max_iter=1000)),
-        ]
-    )
-
-    logistic_parameters = {
-        "classifier__C": [0.01, 0.1, 1, 10, 100]
-    }
-
-    logistic_search = GridSearchCV(
-        estimator=logistic_pipeline,
-        param_grid=logistic_parameters,
-        scoring="f1",
-        cv=folds,
-        n_jobs=-1,
-    )
-
-    print("\n11. TUNING LOGISTIC REGRESSION")
-    logistic_search.fit(x_train, y_train)
-
-    print("Best Logistic parameters:", logistic_search.best_params_)
-    print("Best Logistic CV F1:", round(logistic_search.best_score_, 3))
-
-    forest_pipeline = Pipeline(
-        steps=[
-            ("prepare", make_preprocessor(NUMBER_COLUMNS, CATEGORY_COLUMNS)),
-            (
-                "classifier",
-                RandomForestClassifier(random_state=RANDOM_STATE),
-            ),
-        ]
-    )
-
-    forest_parameters = {
-        "classifier__n_estimators": [50, 100, 150],
-        "classifier__max_depth": [3, 4, 5, 6, 8],
-        "classifier__max_features": [3, 4, 5],
-    }
-
-    forest_search = GridSearchCV(
-        estimator=forest_pipeline,
-        param_grid=forest_parameters,
-        scoring="f1",
-        cv=folds,
-        n_jobs=-1,
-    )
-
-    print("\n12. TUNING RANDOM FOREST")
-    forest_search.fit(x_train, y_train)
-
-    print("Best Random Forest parameters:", forest_search.best_params_)
-    print("Best Random Forest CV F1:", round(forest_search.best_score_, 3))
-
-    return logistic_search.best_estimator_, forest_search.best_estimator_
 # ------------------------------------------------------------
 # 11. CROSS-VALIDATION AND HYPERPARAMETER SEARCH
 # ------------------------------------------------------------

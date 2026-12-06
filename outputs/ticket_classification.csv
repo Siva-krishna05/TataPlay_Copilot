@@ -1,0 +1,147 @@
+ticket_id,true_category,zero_shot,few_shot
+T0001,cancellation,this looks like a cancellation ticket because the customer mentions cancel.,this looks like a cancellation ticket because the customer mentions cancel.
+T0002,billing,this looks like a billing ticket because the customer mentions charged.,this looks like a billing ticket because the customer mentions charged.
+T0003,cancellation,this looks like a cancellation ticket because the customer mentions closing.,this looks like a cancellation ticket because the customer mentions closing.
+T0004,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0005,billing,this looks like a billing ticket because the customer mentions money.,this looks like a billing ticket because the customer mentions money.
+T0006,cancellation,this looks like a cancellation ticket because the customer mentions stop.,this looks like a cancellation ticket because the customer mentions stop.
+T0007,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0008,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0009,cancellation,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0010,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0011,signal,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0012,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0013,cancellation,this looks like a cancellation ticket because the customer mentions closing.,this looks like a cancellation ticket because the customer mentions closing.
+T0014,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0015,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0016,signal,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0017,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0019,signal,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0020,billing,this looks like a billing ticket because the customer mentions money.,this looks like a billing ticket because the customer mentions money.
+T0021,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0022,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0023,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0024,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0025,billing,this looks like a billing ticket because the customer mentions charged.,this looks like a billing ticket because the customer mentions charged.
+T0026,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0027,cancellation,this looks like a cancellation ticket because the customer mentions close.,this looks like a cancellation ticket because the customer mentions close.
+T0028,cancellation,this looks like a cancellation ticket because the customer mentions cancel.,this looks like a cancellation ticket because the customer mentions cancel.
+T0029,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0030,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0031,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0032,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0033,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0034,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0035,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0036,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0037,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0038,cancellation,this looks like a cancellation ticket because the customer mentions closing.,this looks like a cancellation ticket because the customer mentions closing.
+T0039,cancellation,this looks like a cancellation ticket because the customer mentions close.,this looks like a cancellation ticket because the customer mentions close.
+T0040,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0041,plan_change,this looks like a billing ticket because the customer mentions recharge.,this looks like a billing ticket because the customer mentions recharge.
+T0042,cancellation,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0043,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0044,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0045,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0046,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0047,cancellation,this looks like a cancellation ticket because the customer mentions cancel.,this looks like a cancellation ticket because the customer mentions cancel.
+T0048,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0049,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0050,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0051,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0052,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0053,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0054,billing,this looks like a billing ticket because the customer mentions charged.,this looks like a billing ticket because the customer mentions charged.
+T0055,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0056,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0057,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0058,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0060,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0061,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0062,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0063,cancellation,this looks like a cancellation ticket because the customer mentions closing.,this looks like a cancellation ticket because the customer mentions closing.
+T0064,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0065,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0066,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0067,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0068,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0069,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0070,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0071,billing,this looks like a billing ticket because the customer mentions charged.,this looks like a billing ticket because the customer mentions charged.
+T0072,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0073,cancellation,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0074,cancellation,this looks like a cancellation ticket because the customer mentions stop.,this looks like a cancellation ticket because the customer mentions stop.
+T0075,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0076,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0077,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0078,billing,this looks like a billing ticket because the customer mentions money.,this looks like a billing ticket because the customer mentions money.
+T0079,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0080,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0081,signal,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0082,cancellation,this looks like a cancellation ticket because the customer mentions close.,this looks like a cancellation ticket because the customer mentions close.
+T0083,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0084,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0085,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0086,cancellation,this looks like a cancellation ticket because the customer mentions stop.,this looks like a cancellation ticket because the customer mentions stop.
+T0087,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0088,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0089,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0090,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0091,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0092,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0093,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0094,cancellation,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0095,signal,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0096,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0097,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0098,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0099,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0100,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0101,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0102,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0103,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0105,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0106,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0107,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0108,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0109,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0110,signal,this looks like a signal ticket because the customer mentions signal.,this looks like a signal ticket because the customer mentions signal.
+T0111,signal,this looks like a signal ticket because the customer mentions freezing.,this looks like a signal ticket because the customer mentions freezing.
+T0112,cancellation,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0113,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0114,cancellation,this looks like a cancellation ticket because the customer mentions stop.,this looks like a cancellation ticket because the customer mentions stop.
+T0115,cancellation,this looks like a cancellation ticket because the customer mentions close.,this looks like a cancellation ticket because the customer mentions close.
+T0116,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0117,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0118,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0119,cancellation,this looks like a cancellation ticket because the customer mentions cancel.,this looks like a cancellation ticket because the customer mentions cancel.
+T0120,billing,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0121,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0122,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0123,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0124,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0125,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0126,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0127,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0128,plan_change,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0129,cancellation,this looks like a cancellation ticket because the customer mentions stop.,this looks like a cancellation ticket because the customer mentions stop.
+T0130,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
+T0131,billing,this looks like a billing ticket because the customer mentions money.,this looks like a billing ticket because the customer mentions money.
+T0132,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0133,billing,this looks like a billing ticket because the customer mentions charged.,this looks like a billing ticket because the customer mentions charged.
+T0134,cancellation,this looks like a cancellation ticket because the customer mentions closing.,this looks like a cancellation ticket because the customer mentions closing.
+T0135,billing,this looks like a billing ticket because the customer mentions money.,this looks like a billing ticket because the customer mentions money.
+T0136,signal,this looks like a signal ticket because the customer mentions signal.,this looks like a signal ticket because the customer mentions signal.
+T0137,cancellation,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0138,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0139,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0140,billing,this looks like a billing ticket because the customer mentions charged.,this looks like a billing ticket because the customer mentions charged.
+T0142,signal,this looks like a signal ticket because the customer mentions channels.,this looks like a signal ticket because the customer mentions channels.
+T0143,cancellation,this looks like a cancellation ticket because the customer mentions closing.,this looks like a cancellation ticket because the customer mentions closing.
+T0144,signal,this looks like a signal ticket because the customer mentions box.,this looks like a signal ticket because the customer mentions box.
+T0145,billing,this looks like a billing ticket because the customer mentions deducted.,this looks like a billing ticket because the customer mentions deducted.
+T0146,billing,this looks like a billing ticket because the customer mentions money.,this looks like a billing ticket because the customer mentions money.
+T0147,plan_change,this looks like a plan change ticket because the customer mentions add.,this looks like a plan change ticket because the customer mentions add.
+T0148,billing,this looks like a billing ticket because the customer mentions amount.,this looks like a billing ticket because the customer mentions amount.
+T0149,plan_change,this looks like a plan change ticket because the customer mentions plan.,this looks like a plan change ticket because the customer mentions plan.
+T0150,billing,this looks like a billing ticket because the customer mentions payment.,this looks like a billing ticket because the customer mentions payment.
